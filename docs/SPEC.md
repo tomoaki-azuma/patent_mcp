@@ -348,6 +348,53 @@ Swagger定義は2026-12-09に、3.8・3.9節と同じ方法で抽出した
 
 ---
 
+### 3.11 case_number_reference（特許番号参照API）の定義
+
+Swagger定義は2026-12-09に、3.8〜3.10節と同じ方法で抽出した
+（`docs/openapi/case_number_reference_response_schema.json`に生データを保存）。
+
+これまでのAPI（出願番号1件を引数に取る）とは異なり、**「種別」と「案件番号」の
+2つのパスパラメータ**を取る。出願番号・公開/公表番号・登録番号のいずれか1つを指定すると、
+同じ案件の他の番号種別（出願番号／公開番号／公表番号／登録番号／国際公開番号）を
+相互参照できる「番号の変換・参照」API。
+
+- `GET /patent/v1/case_number_reference/{種別}/{案件番号}`
+  - `種別`：`application`（出願番号）／`publication`（公開・公表番号）／`registration`（登録番号）のいずれか
+  - `案件番号`：種別に応じた形式
+    - `application`：出願番号10桁（西暦4桁＋0埋め6桁）
+    - `publication`：公開番号・公表番号10桁（西暦4桁＋0埋め6桁）
+    - `registration`：登録番号7桁（コード表01680）
+- 返り得るstatusCode：100 正常／107 該当データなし／**111 提供対象外**（公開・公表番号が
+  平成・令和以外の場合）／203 アクセス上限超過／204 パラメーター不正／208 入力不可文字／
+  210 トークン無効／302 タイムアウト／303 アクセス集中／999 想定外エラー。
+  HTTPステータスとの対応は3.5.1節の表と同一（200/401/429/500/504）。
+- **1日のアクセス上限は100回**（3.6節参照）。
+
+**`result.data` の項目**（他の番号種別との相互参照。配列ではなく単一オブジェクト）：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号 |
+| `publicationNumber` | 公開番号（西暦変換済み10桁） |
+| `nationalPublicationNumber` | 公表番号（西暦変換済み10桁） |
+| `registrationNumber` | 登録番号 |
+| `internationalPublicationNumber` | 国際公開番号 |
+
+**実装上の注意**：
+- 出願番号1件のみを引数に取る他のAPI（app_progress等）とURL形状が異なるため、
+  `apis/_common.py`の`fetch_progress`（出願番号専用）は使わず、`apis/case_number_reference.py`
+  に専用の取得フロー（正規化→キャッシュ→上限チェック→API呼び出し）を実装する。
+  キャッシュキーは`種別:正規化後の番号`とする（同じ番号文字列でも種別が異なれば別案件の
+  可能性があるため）。
+- `種別`に応じた番号正規化は、`numbers.py`の`normalize_application_number`
+  （`application`）／`normalize_publication_number`（`publication`）／
+  `normalize_registration_number`（`registration`）を使う。これに合わせて、
+  `normalize_patent_number`MCPツールのkindにも`"registration"`を追加した
+  （7.2節のdocstringも更新）。
+- **MCPツールの返却で行う加工**：日付項目が無いため`*_iso`併記は不要。`summary`も付けない。
+
+---
+
 ## 4. 番号の正規化・変換（`numbers.py`）
 
 API呼び出しの前に必ず通す。**この処理はAPIを呼ばないので、アクセス回数を消費しない。**
@@ -515,7 +562,7 @@ def normalize_patent_number(number: str, kind: str = "auto") -> dict:
     特許の出願番号・公開番号などを、特許庁API用の形式に変換する（API回数は消費しない）。
     和暦（昭和・平成・令和）は西暦に変換する。
     kind: "application" | "publication" | "international_application" |
-          "international_publication" | "auto"
+          "international_publication" | "registration" | "auto"
     """
 ```
 

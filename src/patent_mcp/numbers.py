@@ -286,6 +286,7 @@ _KIND_FUNCS = {
     "publication": normalize_publication_number,
     "international_application": normalize_international_application_number,
     "international_publication": normalize_international_publication_number,
+    "registration": normalize_registration_number,
 }
 
 

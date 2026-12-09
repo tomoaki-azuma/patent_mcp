@@ -16,6 +16,7 @@ from starlette.responses import JSONResponse
 
 from .apis import (
     app_progress_simple,
+    case_number_reference,
     divisional_app_info,
     patent_progress,
     priority_right_app_info,
@@ -235,12 +236,52 @@ async def get_priority_right_app_info(application_number: str, force_refresh: bo
 
 
 @mcp.tool
+async def get_case_number_reference(kind: str, case_number: str, force_refresh: bool = False) -> dict:
+    """
+    特許の出願番号・公開/公表番号・登録番号のいずれか1つを指定すると、同じ案件の
+    他の番号種別（出願番号／公開番号／公表番号／登録番号／国際公開番号）を特許庁の
+    特許情報取得API（特許番号参照 case_number_reference）から取得する。
+
+    Args:
+        kind: 指定する番号の種別。"application"（出願番号）／"publication"
+            （公開番号・公表番号）／"registration"（登録番号）のいずれか。
+        case_number: `kind` に応じた番号。出願番号・公開/公表番号は
+            `get_patent_progress` と同じ表記（和暦等）を受け付ける。登録番号は
+            「特許第6036291号」「JP6036291B2」のような表記を受け付ける。
+        force_refresh: True のとき、キャッシュを使わず API を呼び出す。
+
+    Returns:
+        ok, found, input（kind・正規化前後の番号）, data, quota（残回数）,
+        source（api/cache）, warnings, message を含む dict。
+
+    Notes:
+        - 1日のアクセス上限：100回（事務所全体で共有、他APIとは別カウント）。
+        - 公開・公表番号が平成・令和以外の場合は提供対象外（statusCode 111）。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_case_number_reference: %s/%s (force_refresh=%s)",
+        caller,
+        kind,
+        case_number,
+        force_refresh,
+    )
+    return await case_number_reference.fetch_case_number_reference(
+        client=_state["client"],
+        quota=_state["quota"],
+        kind=kind,
+        case_number=case_number,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
 def normalize_patent_number(number: str, kind: str = "auto") -> dict:
     """
     特許の出願番号・公開番号などを、特許庁API用の形式に変換する（API回数は消費しない）。
     和暦（昭和・平成・令和）は西暦に変換する。
     kind: "application" | "publication" | "international_application" |
-          "international_publication" | "auto"
+          "international_publication" | "registration" | "auto"
     """
     try:
         result = normalize_number(number, kind=kind)
@@ -281,6 +322,7 @@ async def get_api_quota_status() -> dict:
         app_progress_simple.API_NAME,
         divisional_app_info.API_NAME,
         priority_right_app_info.API_NAME,
+        case_number_reference.API_NAME,
     ]
     apis = {}
     for api_name in api_names:
