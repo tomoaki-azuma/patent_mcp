@@ -21,7 +21,7 @@ from .config import Settings, get_settings
 from .numbers import NumberValidationError, normalize_number
 from .quota import QuotaManager
 
-logger = logging.getLogger("jpo_mcp")
+logger = logging.getLogger("patent_mcp")
 
 _state: dict[str, Any] = {}
 
@@ -70,7 +70,7 @@ async def _lifespan(_server: FastMCP) -> AsyncIterator[None]:
 
 
 mcp = FastMCP(
-    "jpo-patent-mcp",
+    "patent_mcp",
     instructions="特許庁 特許情報取得API（特許経過情報）をMCPツールとして提供します。",
     auth=_build_auth(get_settings()),
     lifespan=_lifespan,

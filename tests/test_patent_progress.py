@@ -5,9 +5,9 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from jpo_mcp.apis.patent_progress import fetch_patent_progress
-from jpo_mcp.client import JpoApiClient
-from jpo_mcp.quota import QuotaManager
+from patent_mcp.apis.patent_progress import fetch_patent_progress
+from patent_mcp.client import JpoApiClient
+from patent_mcp.quota import QuotaManager
 
 from .conftest import BASE_URL, api_response_body, mock_token_endpoint
 

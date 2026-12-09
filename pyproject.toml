@@ -1,7 +1,7 @@
 [project]
-name = "jpo-patent-mcp"
+name = "patent_mcp"
 version = "0.1.0"
-description = "特許庁 特許情報取得API MCPサーバー"
+description = "各国特許庁の特許情報取得APIを提供するMCPサーバー（Phase 1は特許庁(JPO)のみ対応）"
 authors = [
     { name = "tomoaki-azuma", email = "azumau@gmail.com" }
 ]
@@ -14,14 +14,14 @@ dependencies = [
 ]
 
 [project.scripts]
-jpo-mcp = "jpo_mcp.server:main"
+patent_mcp = "patent_mcp.server:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "jpo_mcp"
+module-name = "patent_mcp"
 
 [dependency-groups]
 dev = [

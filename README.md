@@ -1,7 +1,8 @@
-# jpo-patent-mcp
+# patent_mcp
 
-特許庁「特許情報取得API」の国内特許情報取得API（特許出願に関する情報）を、
-事務所内 Claude Desktop / Claude Code から利用するための MCP サーバー（Phase 1）。
+各国特許庁の特許情報取得APIをMCPツールとして提供するサーバー。
+Phase 1 では特許庁（JPO）「特許情報取得API」の国内特許情報取得API（特許出願に関する情報）を、
+事務所内 Claude Desktop / Claude Code から利用できるようにする。他国特許庁のAPI対応は今後追加予定。
 
 Phase 1 で実装済みのツールは以下の3つ。
 
@@ -23,7 +24,7 @@ Phase 1 で実装済みのツールは以下の3つ。
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # リポジトリを配置した後
-cd jpo-patent-mcp
+cd patent_mcp
 cp .env.example .env
 ```
 
@@ -50,7 +51,7 @@ docker compose up -d
 docker compose logs -f
 ```
 
-- データ（アクセス回数・キャッシュ）は名前付きボリューム `jpo_data`（コンテナ内 `/data`）に保存される。
+- データ（アクセス回数・キャッシュ）は名前付きボリューム `patent_mcp_data`（コンテナ内 `/data`）に保存される。
 - ヘルスチェック：`http://<ubuntu-ip>:8000/health`（MCP認証を経由しない）。
 - 再起動方針：`restart: unless-stopped`。
 
@@ -76,7 +77,7 @@ sudo ufw deny 8000/tcp
 ```json
 {
   "mcpServers": {
-    "jpo-patent": {
+    "patent-mcp": {
       "command": "npx",
       "args": [
         "-y", "mcp-remote", "http://<ubuntu-ip>:8000/mcp",
@@ -98,7 +99,7 @@ sudo ufw deny 8000/tcp
 ## 3. Claude Code からの接続
 
 ```bash
-claude mcp add --transport http jpo-patent http://<ubuntu-ip>:8000/mcp \
+claude mcp add --transport http patent-mcp http://<ubuntu-ip>:8000/mcp \
   --header "Authorization: Bearer <自分に発行されたトークン>"
 ```
 
@@ -120,7 +121,7 @@ uv run pytest
 ローカルでサーバーを起動する場合：
 
 ```bash
-uv run jpo-mcp
+uv run patent_mcp
 ```
 
 ---

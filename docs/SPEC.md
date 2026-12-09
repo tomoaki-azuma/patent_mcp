@@ -52,13 +52,13 @@
 ### 2.1 ディレクトリ構成
 
 ```
-jpo-patent-mcp/
+patent_mcp/
 ├── docs/
 │   ├── SPEC.md                    # 本書
 │   ├── 20260302_API一覧.pdf        # アクセス上限の根拠資料
 │   ├── openapi/                   # Swagger定義（取得して保存）
 │   └── DECISIONS.md               # 未確定事項・判断の記録
-├── src/jpo_mcp/
+├── src/patent_mcp/
 │   ├── server.py                  # FastMCPエントリポイント・ツール定義
 │   ├── config.py                  # 設定（.env読み込み、pydantic-settings）
 │   ├── auth.py                    # 特許庁APIのトークン取得・更新
