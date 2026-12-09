@@ -11,7 +11,15 @@ from pydantic import Field
 
 from ..client import JpoApiClient
 from ..quota import QuotaManager
-from ._common import AllowExtra, ApplicantAttorney, BibliographyInformation, fetch_progress
+from ._common import (
+    AllowExtra,
+    ApplicantAttorney,
+    BibliographyInformation,
+    DivisionalApplicationInformation,
+    ParentApplicationInformation,
+    enrich_progress_data,
+    fetch_progress,
+)
 
 API_NAME = "app_progress"
 
@@ -24,26 +32,6 @@ class PriorityRightInformation(AllowExtra):
     nationalPriorityApplicationNumber: str = ""
     nationalPriorityInternationalApplicationNumber: str = ""
     nationalPriorityDate: str = ""
-
-
-class ParentApplicationInformation(AllowExtra):
-    parentApplicationNumber: str = ""
-    filingDate: str = ""
-
-
-class DivisionalApplicationInformation(AllowExtra):
-    applicationNumber: str = ""
-    publicationNumber: str = ""
-    ADPublicationNumber: str = ""
-    nationalPublicationNumber: str = ""
-    ADNationalPublicationNumber: str = ""
-    registrationNumber: str = ""
-    internationalApplicationNumber: str = ""
-    internationalPublicationNumber: str = ""
-    erasureIdentifier: str = ""
-    expireDate: str = ""
-    disappearanceDate: str = ""
-    divisionalGeneration: str = ""
 
 
 class AppProgressData(AllowExtra):
@@ -88,6 +76,7 @@ async def fetch_patent_progress(
         api_name=API_NAME,
         path_prefix="app_progress",
         data_model=AppProgressData,
+        enrich=enrich_progress_data,
         application_number=application_number,
         force_refresh=force_refresh,
     )
