@@ -80,7 +80,18 @@ async def _lifespan(_server: FastMCP) -> AsyncIterator[None]:
 
 mcp = FastMCP(
     "patent_mcp",
-    instructions="特許庁 特許情報取得API（特許経過情報）をMCPツールとして提供します。",
+    instructions=(
+        "特許庁 特許情報取得API（特許経過情報）をMCPツールとして提供します。\n\n"
+        "get_patent_progress／get_patent_progress_simple／get_divisional_app_info／"
+        "get_priority_right_app_info／get_cite_doc_info／get_case_number_reference／"
+        "get_pct_national_phase_application_number など、特定の出願番号について情報を"
+        "提示するツールは、出願番号からJ-PlatPatの固定URLをローカルで組み立てて"
+        "返却値のトップレベルキー`jplatpat_url`（および`message`の末尾）に自動で"
+        "含めます（追加の特許庁APIアクセスは発生しません）。そのため、J-PlatPatの"
+        "URL案内のためだけに get_jpp_fixed_address を別途呼ぶ必要はありません。"
+        "回答する際は、`message`の文言ではなく返却値の`jplatpat_url`キーの値を"
+        "確認し、nullでなければその案件のURLとしてそのまま案内してください。"
+    ),
     auth=_build_auth(get_settings()),
     lifespan=_lifespan,
 )
@@ -103,17 +114,22 @@ async def get_patent_progress(application_number: str, force_refresh: bool = Fal
     存続期間満了日・権利消滅日、優先権基礎情報（パリ優先・国内優先）、原出願情報、
     分割出願群の情報（世代を含む）、および書類一覧（受付・発送・作成日、書類名、
     書類コード、書類実体の有無など）。審査の経過（拒絶理由通知、意見書、補正書、
-    特許査定など）は書類一覧から時系列で読み取れる。
+    特許査定など）は書類一覧から時系列で読み取れる。また、出願番号に対応するJ-PlatPat上の案件ページのURLを1つ返す。
 
     Args:
         application_number: 特許の出願番号。次のような表記を受け付け、自動で10桁
             （西暦4桁＋通番6桁）に変換する。
             「2020008423」「特願2020-008423」「特願平10-123456」「特願昭63-12345」
+            出願番号として解釈できない場合は公開番号・公表番号（「JP2018045864A」
+            「特開2018-045864」等）として解釈し、内部で出願番号に変換してから照会する
+            （この場合のみ特許庁APIアクセスが1回増える。登録番号は未対応、変換したい
+            場合は `get_case_number_reference` を使う）。
         force_refresh: True のとき、キャッシュを使わず API を呼び出す。
 
     Returns:
         ok, found, application_number（正規化前後）, data, quota（残回数）,
-        source（api/cache）, warnings, message を含む dict。
+        source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
 
     Notes:
         - 1日のアクセス上限：800回（事務所全体で共有）。
@@ -140,15 +156,18 @@ async def get_patent_progress_simple(application_number: str, force_refresh: boo
     登録番号・登録日、国際出願番号・国際公開番号、権利の抹消識別・存続期間満了日・
     権利消滅日、書類一覧（受付・発送・作成日、書類名、書類コード、書類実体の有無など）
     は同じ内容を返す。優先権・原出願・分割出願の情報が不要な場合はこちらを使うと
-    アクセス上限（800回/日、`get_patent_progress` とは別カウント）を節約できる。
+    アクセス上限（800回/日、`get_patent_progress` とは別カウント）を節約できる。また、出願番号に対応するJ-PlatPat上の案件ページのURLを1つ返す。
+
 
     Args:
-        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける）。
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける。
+            公開番号・公表番号を渡した場合の自動変換も`get_patent_progress`と同様）。
         force_refresh: True のとき、キャッシュを使わず API を呼び出す。
 
     Returns:
         ok, found, application_number（正規化前後）, data, quota（残回数）,
-        source（api/cache）, warnings, message を含む dict。
+        source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
     """
     caller = _caller_id()
     logger.info(
@@ -177,12 +196,14 @@ async def get_divisional_app_info(application_number: str, force_refresh: bool =
     権利の抹消識別・存続期間満了日・権利消滅日、分割出願の世代）のみを返す。
 
     Args:
-        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける）。
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける。
+            公開番号・公表番号を渡した場合の自動変換も`get_patent_progress`と同様）。
         force_refresh: True のとき、キャッシュを使わず API を呼び出す。
 
     Returns:
         ok, found, application_number（正規化前後）, data, quota（残回数）,
-        source（api/cache）, warnings, message を含む dict。
+        source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
 
     Notes:
         - 1日のアクセス上限：60回（`get_patent_progress` とは別カウントで、事務所全体で共有）。
@@ -210,15 +231,18 @@ async def get_priority_right_app_info(application_number: str, force_refresh: bo
 
     `get_patent_progress` とは異なり、発明の名称・出願人・書類一覧などは含まない。
     優先権基礎情報（パリ条約に基づく優先権の出願番号・主張日・国コード、国内優先権の
-    四法コード・出願番号・国際出願番号・主張日）のみを返す。
+    四法コード・出願番号・国際出願番号・主張日）のみを返す。また、出願番号に対応するJ-PlatPat上の案件ページのURLを1つ返す。
+
 
     Args:
-        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける）。
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける。
+            公開番号・公表番号を渡した場合の自動変換も`get_patent_progress`と同様）。
         force_refresh: True のとき、キャッシュを使わず API を呼び出す。
 
     Returns:
         ok, found, application_number（正規化前後）, data, quota（残回数）,
-        source（api/cache）, warnings, message を含む dict。
+        source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
 
     Notes:
         - 1日のアクセス上限：60回（`get_patent_progress` とは別カウントで、事務所全体で共有）。
@@ -243,7 +267,8 @@ async def get_case_number_reference(kind: str, case_number: str, force_refresh: 
     """
     特許の出願番号・公開/公表番号・登録番号のいずれか1つを指定すると、同じ案件の
     他の番号種別（出願番号／公開番号／公表番号／登録番号／国際公開番号）を特許庁の
-    特許情報取得API（特許番号参照 case_number_reference）から取得する。
+    特許情報取得API（特許番号参照 case_number_reference）から取得する。また、出願番号に対応するJ-PlatPat上の案件ページのURLを1つ返す。
+
 
     Args:
         kind: 指定する番号の種別。"application"（出願番号）／"publication"
@@ -255,7 +280,8 @@ async def get_case_number_reference(kind: str, case_number: str, force_refresh: 
 
     Returns:
         ok, found, input（kind・正規化前後の番号）, data, quota（残回数）,
-        source（api/cache）, warnings, message を含む dict。
+        source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
 
     Notes:
         - 1日のアクセス上限：100回（事務所全体で共有、他APIとは別カウント）。
@@ -288,15 +314,18 @@ async def get_cite_doc_info(application_number: str, force_refresh: bool = False
     審査で引用された特許文献情報（`patentDoc`：起案日、種別、引用順番、文献番号）と
     非特許文献情報（`nonPatentDoc`：起案日、種別、引用順番、文献分類、著者/翻訳者名、
     論文名/タイトル、刊行物名、発行国コード、発行所／発行者、発行／受入年月日、
-    年月日フラグ、版数／巻／号数、引用頁）のみを返す。
+    年月日フラグ、版数／巻／号数、引用頁）のみを返す。また、出願番号に対応するJ-PlatPat上の案件ページのURLを1つ返す。
+
 
     Args:
-        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける）。
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける。
+            公開番号・公表番号を渡した場合の自動変換も`get_patent_progress`と同様）。
         force_refresh: True のとき、キャッシュを使わず API を呼び出す。
 
     Returns:
         ok, found, application_number（正規化前後）, data, quota（残回数）,
-        source（api/cache）, warnings, message を含む dict。
+        source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
 
     Notes:
         - 1日のアクセス上限：100回（`get_patent_progress` とは別カウントで、事務所全体で共有）。
@@ -325,12 +354,14 @@ async def get_jpp_fixed_address(application_number: str, force_refresh: bool = F
     出願番号に対応するJ-PlatPat上の案件ページのURLを1つ返す。
 
     Args:
-        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける）。
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける。
+            公開番号・公表番号を渡した場合の自動変換も`get_patent_progress`と同様）。
         force_refresh: True のとき、キャッシュを使わず API を呼び出す。
 
     Returns:
         ok, found, application_number（正規化前後）, data（`URL`キーにJ-PlatPatのURL）,
-        quota（残回数）, source（api/cache）, warnings, message を含む dict。
+        quota（残回数）, source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
 
     Notes:
         - 1日のアクセス上限：400回（`get_patent_progress` とは別カウントで、事務所全体で共有）。
@@ -358,6 +389,8 @@ async def get_pct_national_phase_application_number(
     PCT出願（国際出願）の国際出願番号または国際公開番号を指定すると、そのPCT出願が
     日本国内移行した後の（国内の）出願番号を、特許庁の特許情報取得API（特許PCT出願の
     日本国内移行後の出願番号取得 pct_national_phase_application_number）から取得する。
+    また、出願番号に対応するJ-PlatPat上の案件ページのURLを1つ返す。
+
 
     Args:
         kind: 指定する番号の種別。"international_application"（国際出願番号）／
@@ -370,7 +403,7 @@ async def get_pct_national_phase_application_number(
     Returns:
         ok, found, input（kind・正規化前後の番号）, data（`applicationNumber`キーに
         日本国内移行後の出願番号）, quota（残回数）, source（api/cache）, warnings,
-        message を含む dict。
+        message, jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
 
     Notes:
         - 1日のアクセス上限：400回（事務所全体で共有、他APIとは別カウント）。

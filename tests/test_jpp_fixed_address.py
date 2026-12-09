@@ -35,6 +35,8 @@ async def test_fetch_jpp_fixed_address_success_and_caches(
     assert payload["found"] is True
     assert payload["api"] == "jpp_fixed_address"
     assert payload["data"]["URL"] == SAMPLE_DATA["URL"]
+    # 自分自身への案内は付けない
+    assert "jplatpat" not in payload["message"].lower()
 
     # 2回目はキャッシュから返る
     payload2 = await fetch_jpp_fixed_address(

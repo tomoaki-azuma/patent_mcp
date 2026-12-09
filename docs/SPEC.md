@@ -615,6 +615,69 @@ class NormalizedNumber:
 
 ## 7. MCP ツール仕様（Phase 1）
 
+**Phase 2での追加方針（J-PlatPat案内）**：出願番号を指定する系のツール
+（`get_patent_progress`／`get_patent_progress_simple`／`get_divisional_app_info`／
+`get_priority_right_app_info`／`get_cite_doc_info`／`get_case_number_reference`／
+`get_pct_national_phase_application_number`）が正常に情報を取得した場合、各ツール
+自身の返却値`message`の末尾に、出願番号から**ローカルで組み立てたJ-PlatPat固定URL**
+を含む一文を付ける：
+
+```
+🔗 詳細はJ-PlatPatで確認できます：https://www.j-platpat.inpit.go.jp/c1801/PU/JP-{出願年}-{出願番号6桁}/10/ja
+```
+
+さらに、**トップレベルの`jplatpat_url`キー**（成功時はURL文字列、それ以外は`None`）を
+全ツールの返却値に常に持たせる。`message`の自然文はLLMが読み飛ばす・要約で落とす
+リスクがあるため（実際にユーザー環境で発生した）、構造化データとして確実に拾える
+場所を用意する狙い。
+
+（`apis/_common.py`の`build_jplatpat_url`／`jplatpat_hint`／`_build_success_payload`
+（`fetch_progress`経由）／`build_reference_success_payload`（`case_number_reference`・
+`pct_national_phase_application_number`の専用取得フロー用）。`fetch_progress`の
+`suggest_jpp_fixed_address`引数は`message`内の案内文のみを制御し（`get_jpp_fixed_address`
+自身には付けない）、`jplatpat_url`キー自体はsuggestの値に関わらず常に含める。
+出願番号の形式に合わずURLを組み立てられない場合、`message`はフォールバックの定型文
+（`JPP_FIXED_ADDRESS_HINT`）、`jplatpat_url`は`None`になる）。
+
+**経緯**：当初はFastMCPサーバーの`instructions`に案内指示を記載したが反映されず、
+次に各ツールの`message`に固定の案内文（「jplatpatを確認して、とお尋ねください」）を
+付けて`get_jpp_fixed_address`の呼び出しを促す方式にした。その後、J-PlatPatの
+「固定アドレス」機能が返すURLには出願番号から機械的に導出できる規則があることを
+ブラウザで実機検証して確認した（`docs/DECISIONS.md`参照）ため、
+`get_jpp_fixed_address`（特許庁APIを1回消費する）を呼ばずに**ローカルでURLを
+組み立てる**方式に変更した。これはJPOの非公式なURL形状への依存であり仕様変更で
+壊れる可能性があるため、`get_jpp_fixed_address`自体は撤去せず残し、ローカル生成が
+失敗した場合や挙動確認が必要な場合のフォールバック手段として維持する。
+その後、実運用で「`message`末尾にURLが入らないことがある」との報告があり、
+2つの原因が判明した：(1) `case_number_reference`・`pct_national_phase_application_number`
+が独自のキャッシュ機構を持ち、ロジック変更前にキャッシュされた古い`message`を
+返し続けていた（`fetch_progress`側は既に生データキャッシュ方式に直してあったが、
+この2APIには波及していなかった）、(2) `message`という自然文に情報を載せる方式は、
+呼び出し側のLLMがそれを読み飛ばして要約してしまうリスクがある。(1)は
+`case_number_reference`・`pct_national_phase_application_number`のキャッシュも
+`fetch_progress`と同様の生データキャッシュ方式に直し、(2)はトップレベルの
+`jplatpat_url`キーを新設することで対応した。
+個々のツールのレスポンス形式（`message`フィールドの内容、`jplatpat_url`キーの追加）は
+変わるが、`data`の構造は変更しない。
+
+**Phase 2での追加方針（公開番号の自動変換）**：`fetch_progress`を使う出願番号指定系
+ツール（`get_patent_progress`／`get_patent_progress_simple`／`get_divisional_app_info`／
+`get_priority_right_app_info`／`get_cite_doc_info`／`get_jpp_fixed_address`）は、
+引数`application_number`が出願番号として解釈できない場合、公開番号・公表番号・
+再公表番号として解釈できないか試す。解釈できれば`case_number_reference`
+（kind="publication"）を内部で呼んで出願番号に変換してから、本来のAPIを呼ぶ。
+
+- 出願番号を直接渡した場合は従来通りAPIアクセス1回のまま。公開番号を渡した場合のみ、
+  変換のための`case_number_reference`呼び出し（1回）が追加される（計2回。ただし結果は
+  それぞれキャッシュされるため、同じ番号への再問い合わせでは消費しない）。
+- 変換した場合は`warnings`に「公開番号として解釈し、出願番号◯◯に変換して照会しました。」
+  を追加し、`input.original`にはユーザーが入力した公開番号の文字列をそのまま残す。
+- `get_case_number_reference`・`get_pct_national_phase_application_number`は元々
+  出願番号・公開番号・登録番号等を明示的な`kind`付きで受け取る設計のため、この自動変換の
+  対象外（変更なし）。
+- 実装：`apis/_common.py`の`_resolve_application_number`。循環import回避のため
+  `case_number_reference.fetch_case_number_reference`を関数内で遅延importする。
+
 ### 7.1 `get_patent_progress`（特許経過情報取得）
 
 ```python

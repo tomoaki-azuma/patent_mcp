@@ -41,4 +41,5 @@ async def fetch_jpp_fixed_address(
         enrich=enrich_jpp_fixed_address_data,
         application_number=application_number,
         force_refresh=force_refresh,
+        suggest_jpp_fixed_address=False,
     )

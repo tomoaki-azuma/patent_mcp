@@ -44,12 +44,18 @@ async def test_fetch_case_number_reference_by_application_success_and_caches(
     assert payload["input"]["kind"] == "application"
     assert payload["input"]["normalized"] == "2020008423"
     assert payload["data"]["registrationNumber"] == "7012345"
+    # applicationNumber（2020008423）からローカル生成したJ-PlatPat固定URL。
+    # messageだけでなく、message本文に頼らず拾えるトップレベルのjplatpat_urlにも入る。
+    expected_url = "https://www.j-platpat.inpit.go.jp/c1801/PU/JP-2020-008423/10/ja"
+    assert expected_url in payload["message"]
+    assert payload["jplatpat_url"] == expected_url
 
     # 2回目はキャッシュから返る
     payload2 = await fetch_case_number_reference(
         client=jpo_client, quota=quota, kind="application", case_number="2020008423"
     )
     assert payload2["source"] == "cache"
+    assert payload2["jplatpat_url"] == expected_url
     assert route.call_count == 1
 
 
@@ -159,3 +165,33 @@ async def test_quota_limit_is_100(quota: QuotaManager) -> None:
     """SPEC.md 3.6：case_number_referenceの1日の上限は100回。"""
     status = await quota.get_status("case_number_reference")
     assert status.daily_limit == 100
+
+
+@pytest.mark.respx(assert_all_called=False)
+async def test_fetch_case_number_reference_ignores_legacy_cache_without_raw_data(
+    respx_mock, jpo_client: JpoApiClient, quota: QuotaManager, no_sleep
+) -> None:
+    """raw_dataを持たない旧形式のキャッシュ（移行前にmessage込みで保存されたもの）は
+    無視してAPIを呼び直す。docs/DECISIONS.md参照。"""
+    mock_token_endpoint(respx_mock)
+    route = respx_mock.get(APPLICATION_URL).mock(
+        return_value=httpx.Response(
+            200, json=api_response_body(status_code="100", data=SAMPLE_DATA)
+        )
+    )
+    await quota.set_cache(
+        "case_number_reference",
+        "application:2020008423",
+        {"ok": True, "found": True, "message": "古いmessage", "data": {}},
+    )
+
+    payload = await fetch_case_number_reference(
+        client=jpo_client, quota=quota, kind="application", case_number="2020008423"
+    )
+
+    assert payload["source"] == "api"
+    assert route.call_count == 1
+    assert "古いmessage" not in payload["message"]
+    assert payload["jplatpat_url"] == (
+        "https://www.j-platpat.inpit.go.jp/c1801/PU/JP-2020-008423/10/ja"
+    )
