@@ -213,7 +213,7 @@ def enrich_progress_data(data: dict) -> dict:
 # --- 取得処理（正規化・キャッシュ・上限チェック・API呼び出しを束ねる） ---
 
 
-def _now_iso() -> str:
+def now_iso() -> str:
     return datetime.now(JST).isoformat()
 
 
@@ -271,7 +271,7 @@ async def fetch_progress(
             "data": None,
             "quota": None,
             "source": None,
-            "fetched_at": _now_iso(),
+            "fetched_at": now_iso(),
             "warnings": [],
             "message": exc.message,
             "error": {"http_status": None, "api_status_code": None, "kind": "validation"},
@@ -301,7 +301,7 @@ async def fetch_progress(
             "data": None,
             "quota": {"remaining": 0, "daily_limit": exc.daily_limit, "warning": None},
             "source": None,
-            "fetched_at": _now_iso(),
+            "fetched_at": now_iso(),
             "warnings": warnings,
             "message": str(exc),
             "error": {"http_status": None, "api_status_code": "203", "kind": "quota_exceeded"},
@@ -319,7 +319,7 @@ async def fetch_progress(
             "data": None,
             "quota": quota_block,
             "source": "api",
-            "fetched_at": _now_iso(),
+            "fetched_at": now_iso(),
             "warnings": warnings + result.warnings,
             "message": result.error.message if result.error else "不明なエラーです。",
             "error": result.error.to_dict() if result.error else None,
@@ -335,7 +335,7 @@ async def fetch_progress(
             "data": None,
             "quota": quota_block,
             "source": "api",
-            "fetched_at": _now_iso(),
+            "fetched_at": now_iso(),
             "warnings": warnings,
             "message": info.message or "該当するデータがありません。",
         }
@@ -357,7 +357,7 @@ async def fetch_progress(
         "data": enriched,
         "quota": quota_block,
         "source": "api",
-        "fetched_at": _now_iso(),
+        "fetched_at": now_iso(),
         "warnings": warnings,
         "message": _success_message(quota_block),
     }
