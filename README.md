@@ -4,13 +4,15 @@
 Phase 1 では特許庁（JPO）「特許情報取得API」の国内特許情報取得API（特許出願に関する情報）を、
 事務所内 Claude Desktop / Claude Code から利用できるようにする。他国特許庁のAPI対応は今後追加予定。
 
-実装済みのツールは以下の5つ。
+実装済みのツールは以下の6つ。
 
 - `get_patent_progress`：特許経過情報取得API（`app_progress`。Phase 1）
 - `get_patent_progress_simple`：シンプル版特許経過情報取得API（`app_progress_simple`。Phase 2）。
   優先権基礎情報・原出願情報・分割出願群の情報を含まない点のみ `get_patent_progress` と異なる
 - `get_divisional_app_info`：特許分割出願情報取得API（`divisional_app_info`。Phase 2）。
   原出願情報・分割出願群情報のみを返す（1日の上限は60回と他APIより少ない）
+- `get_priority_right_app_info`：特許優先基礎出願情報取得API（`priority_right_app_info`。Phase 2）。
+  優先権基礎情報のみを返す（1日の上限は60回）
 - `normalize_patent_number`：出願番号等の正規化（API呼び出しなし）
 - `get_api_quota_status`：アクセス上限・残回数の確認（API呼び出しなし）
 
