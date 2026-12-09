@@ -19,6 +19,7 @@ from .apis import (
     case_number_reference,
     cite_doc_info,
     divisional_app_info,
+    jpp_fixed_address,
     patent_progress,
     priority_right_app_info,
 )
@@ -315,6 +316,40 @@ async def get_cite_doc_info(application_number: str, force_refresh: bool = False
 
 
 @mcp.tool
+async def get_jpp_fixed_address(application_number: str, force_refresh: bool = False) -> dict:
+    """
+    特許出願のJ-PlatPat（特許情報プラットフォーム）固定アドレスを、特許庁の
+    特許情報取得API（特許J-PlatPat固定アドレス取得 jpp_fixed_address）から取得する。
+
+    出願番号に対応するJ-PlatPat上の案件ページのURLを1つ返す。
+
+    Args:
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける）。
+        force_refresh: True のとき、キャッシュを使わず API を呼び出す。
+
+    Returns:
+        ok, found, application_number（正規化前後）, data（`URL`キーにJ-PlatPatのURL）,
+        quota（残回数）, source（api/cache）, warnings, message を含む dict。
+
+    Notes:
+        - 1日のアクセス上限：400回（`get_patent_progress` とは別カウントで、事務所全体で共有）。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_jpp_fixed_address: %s (force_refresh=%s)",
+        caller,
+        application_number,
+        force_refresh,
+    )
+    return await jpp_fixed_address.fetch_jpp_fixed_address(
+        client=_state["client"],
+        quota=_state["quota"],
+        application_number=application_number,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
 def normalize_patent_number(number: str, kind: str = "auto") -> dict:
     """
     特許の出願番号・公開番号などを、特許庁API用の形式に変換する（API回数は消費しない）。
@@ -363,6 +398,7 @@ async def get_api_quota_status() -> dict:
         priority_right_app_info.API_NAME,
         case_number_reference.API_NAME,
         cite_doc_info.API_NAME,
+        jpp_fixed_address.API_NAME,
     ]
     apis = {}
     for api_name in api_names:
