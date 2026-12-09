@@ -252,6 +252,42 @@ patent_mcp/
 
 ---
 
+### 3.8 app_progress_simple（シンプル版特許経過情報取得API）の定義
+
+Phase 2 の最初に実装するAPI。定義は2026-12-09に、ブラウザでSwagger UI
+（`https://ip-data.jpo.go.jp/api_guide/api_reference.html`）を開き、
+`window.ui.specSelectors.specJson().toJS()` で抽出して確認した（`docs/openapi/app_progress_simple_response_schema.json`
+に生データを保存）。
+
+- `GET /patent/v1/app_progress_simple/{出願番号}`、出願番号は `^[0-9]{10}$`（例：`2020008423`）。app_progressと同じ。
+- 返り得るHTTPステータス／statusCodeの組み合わせはapp_progressと同一：
+  HTTP 200→`100`/`107`/`203`/`208`/`999`、401→`210`、429→`303`、500→`999`、504→`302`/`999`（3.5.1節の対応表がそのまま当てはまる）。
+- `result`の構造（`statusCode`/`errorMessage`/`remainAccessCount`/`data`）もapp_progressと同一。
+
+**`result.data` の項目**：app_progressの項目から次の3つを除いたもの。それ以外のキー
+（`applicationNumber`、`inventionTitle`、`applicantAttorney[]`、`filingDate`、
+`publicationNumber`系、`registrationNumber`/`registrationDate`、`internationalApplicationNumber`系、
+`erasureIdentifier`、`expireDate`、`disappearanceDate`、`bibliographyInformation[]`
+とその中の`documentList[]`）はapp_progressと同じ項目・意味。
+
+- **含まれない**：`priorityRightInformation[]`（優先権基礎情報）
+- **含まれない**：`parentApplicationInformation`（原出願情報）
+- **含まれない**：`divisionalApplicationInformation[]`（分割出願群情報）
+
+**MCPツールの返却で行う加工**：3.7と同じ方針（`*_iso`/`*_name`併記、`documentList`を
+`legalDate`昇順に並べる、`summary`を付ける）。`summary`は優先権・原出願・分割出願の情報を
+含まないため、その3項目を参照しない。
+
+**Swaggerスキーマの記述についての注記（解決済み。docs/DECISIONS.md 6章参照）**：
+このAPIのSwaggerスキーマでは`documentSeparator`のpatternが`^[0-9]{1}$`（数字1桁）、
+`documentCode`のpatternが`^[0-9]{7}$`（数字7桁）と定義されているが、これは誤り。
+2026-12-09の実API疎通確認（出願番号`JP2016182538`）で、`documentSeparator`は
+app_progressと同じ英字（`S`/`Z`/`M`/`L`/`Y`/`K`/`C`等）、`documentCode`も同じ英数字混在
+（`A63`/`A131`等）であることを確認した。実装は**app_progressと同じコード表
+（`codes.py`のDOCUMENT_SEPARATOR）をそのまま適用する**。
+
+---
+
 ## 4. 番号の正規化・変換（`numbers.py`）
 
 API呼び出しの前に必ず通す。**この処理はAPIを呼ばないので、アクセス回数を消費しない。**

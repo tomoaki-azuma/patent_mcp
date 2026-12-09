@@ -14,7 +14,7 @@ from fastmcp.server.dependencies import get_access_token
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from .apis import patent_progress
+from .apis import app_progress_simple, patent_progress
 from .auth import TokenManager
 from .client import JpoApiClient
 from .config import Settings, get_settings
@@ -121,6 +121,42 @@ async def get_patent_progress(application_number: str, force_refresh: bool = Fal
 
 
 @mcp.tool
+async def get_patent_progress_simple(application_number: str, force_refresh: bool = False) -> dict:
+    """
+    特許出願の経過情報を、特許庁の特許情報取得API（シンプル版特許経過情報
+    app_progress_simple）から取得する。
+
+    `get_patent_progress` との違いは、優先権基礎情報・原出願情報・分割出願群の情報を
+    含まないことのみ。発明の名称、出願人・代理人、出願日、公開番号・公開日、公表番号、
+    登録番号・登録日、国際出願番号・国際公開番号、権利の抹消識別・存続期間満了日・
+    権利消滅日、書類一覧（受付・発送・作成日、書類名、書類コード、書類実体の有無など）
+    は同じ内容を返す。優先権・原出願・分割出願の情報が不要な場合はこちらを使うと
+    アクセス上限（800回/日、`get_patent_progress` とは別カウント）を節約できる。
+
+    Args:
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける）。
+        force_refresh: True のとき、キャッシュを使わず API を呼び出す。
+
+    Returns:
+        ok, found, application_number（正規化前後）, data, quota（残回数）,
+        source（api/cache）, warnings, message を含む dict。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_patent_progress_simple: %s (force_refresh=%s)",
+        caller,
+        application_number,
+        force_refresh,
+    )
+    return await app_progress_simple.fetch_patent_progress_simple(
+        client=_state["client"],
+        quota=_state["quota"],
+        application_number=application_number,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
 def normalize_patent_number(number: str, kind: str = "auto") -> dict:
     """
     特許の出願番号・公開番号などを、特許庁API用の形式に変換する（API回数は消費しない）。
@@ -161,19 +197,19 @@ async def get_api_quota_status() -> dict:
     特許庁APIの、API毎の1日あたりアクセス上限・本日の使用数（自前カウント）・
     APIが最後に返した残回数とその取得時刻を返す（API回数は消費しない）。
     """
-    status = await _state["quota"].get_status(patent_progress.API_NAME)
-    return {
-        "ok": True,
-        "apis": {
-            status.api_name: {
-                "daily_limit": status.daily_limit,
-                "used_today": status.used_today,
-                "remote_remaining": status.remote_remaining,
-                "remote_fetched_at": status.remote_fetched_at,
-                "warning": status.warning,
-            }
-        },
-    }
+    quota = _state["quota"]
+    api_names = [patent_progress.API_NAME, app_progress_simple.API_NAME]
+    apis = {}
+    for api_name in api_names:
+        status = await quota.get_status(api_name)
+        apis[status.api_name] = {
+            "daily_limit": status.daily_limit,
+            "used_today": status.used_today,
+            "remote_remaining": status.remote_remaining,
+            "remote_fetched_at": status.remote_fetched_at,
+            "warning": status.warning,
+        }
+    return {"ok": True, "apis": apis}
 
 
 def main() -> None:
