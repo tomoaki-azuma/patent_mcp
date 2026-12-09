@@ -1,0 +1,12 @@
+.env
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+/data/
+*.db
+dist/
+*.egg-info/
+.claude/settings.local.json
