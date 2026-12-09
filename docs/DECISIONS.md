@@ -123,6 +123,28 @@ Swagger側のpattern記述がコピー&ペースト等で誤っている可能�
 
 ---
 
+## 8. cite_doc_info のSwaggerスキーマ上の疑問点（Phase 2）
+
+**日付**：2026-12-09
+
+**事象**：`cite_doc_info`のSwaggerスキーマ（`docs/openapi/cite_doc_info_response_schema.json`）
+では、`patentDoc`／`nonPatentDoc`が配列ではなく単一オブジェクトとして定義されている。
+しかし実際の特許出願には通常複数の引用文献が存在するのが一般的であり、
+app_progress_simpleで見つかったSwaggerのpattern記述の誤り（6章参照）の前例もあるため、
+実際には配列で返ってくる可能性がある。
+
+**確認結果（2026-12-09、実API疎通確認）**：出願番号`JP2016182538`で`get_cite_doc_info`を
+実際に呼び出したところ、`patentDoc`／`nonPatentDoc`は**配列**で返ってきた（Pydanticモデルを
+単一オブジェクトとして定義していたため最初はバリデーションエラーになり、この場で発覚した）。
+Swaggerスキーマの単一オブジェクト定義は誤りと確定し、`apis/cite_doc_info.py`の
+`CiteDocInfoData`を`patentDoc: list[...]`／`nonPatentDoc: list[...]`に修正した。
+
+**未確定事項（コード表未入手）**：`citationType`（コード表07010）、`documentType`
+（コード表07060）、`issueCountryCd`（コード表07070）、`issueDateType`（コード表07080）は
+`codes.py`に該当するコード表を持っていないため、`*_name`への変換を行わず元の値のまま返す。
+
+---
+
 ## 7. 未解決（今後確認）
 
 | # | 事項 | 状況 |
@@ -130,5 +152,7 @@ Swagger側のpattern記述がコピー&ペースト等で誤っている可能�
 | 2 | `erasureIdentifier`／`nationalPriorityLawCd` のコード値の意味 | 未確認。元の値をそのまま返し、変換しない（SPEC.md 3.7の方針通り） |
 | 3 | 旧形式の国際出願番号・国際公開番号がAPIで通るか | Phase 1では関数と単体テストまで。1-14実装時（Phase 2以降）に確認 |
 | 4 | 残回数がリセットされる時刻（JST 0時） | SPEC.mdの想定通りJST 0時として実装。実際の挙動は運用で確認 |
+| 7 | cite_doc_infoのコード表07010／07020／07060／07070／07080の意味 | 未入手。元の値をそのまま返す |
 
-（解決済み：app_progress_simpleの`documentSeparator`／`documentCode`は6章の通り2026-12-09に実API疎通確認で確定）
+（解決済み：app_progress_simpleの`documentSeparator`／`documentCode`は6章の通り2026-12-09に実API疎通確認で確定。
+cite_doc_infoの`patentDoc`／`nonPatentDoc`が配列であることも8章の通り2026-12-09に実API疎通確認で確定）
