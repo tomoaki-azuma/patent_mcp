@@ -21,6 +21,7 @@ from .apis import (
     divisional_app_info,
     jpp_fixed_address,
     patent_progress,
+    pct_national_phase_application_number,
     priority_right_app_info,
 )
 from .auth import TokenManager
@@ -350,6 +351,48 @@ async def get_jpp_fixed_address(application_number: str, force_refresh: bool = F
 
 
 @mcp.tool
+async def get_pct_national_phase_application_number(
+    kind: str, case_number: str, force_refresh: bool = False
+) -> dict:
+    """
+    PCT出願（国際出願）の国際出願番号または国際公開番号を指定すると、そのPCT出願が
+    日本国内移行した後の（国内の）出願番号を、特許庁の特許情報取得API（特許PCT出願の
+    日本国内移行後の出願番号取得 pct_national_phase_application_number）から取得する。
+
+    Args:
+        kind: 指定する番号の種別。"international_application"（国際出願番号）／
+            "international_publication"（国際公開番号）のいずれか。
+        case_number: `kind` に応じた番号。国際出願番号は「PCT/JP2020/012345」のような
+            表記、国際公開番号は「WO2020/123456」のような表記を受け付ける
+            （`normalize_patent_number` と同じ変換）。
+        force_refresh: True のとき、キャッシュを使わず API を呼び出す。
+
+    Returns:
+        ok, found, input（kind・正規化前後の番号）, data（`applicationNumber`キーに
+        日本国内移行後の出願番号）, quota（残回数）, source（api/cache）, warnings,
+        message を含む dict。
+
+    Notes:
+        - 1日のアクセス上限：400回（事務所全体で共有、他APIとは別カウント）。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_pct_national_phase_application_number: %s/%s (force_refresh=%s)",
+        caller,
+        kind,
+        case_number,
+        force_refresh,
+    )
+    return await pct_national_phase_application_number.fetch_pct_national_phase_application_number(
+        client=_state["client"],
+        quota=_state["quota"],
+        kind=kind,
+        case_number=case_number,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
 def normalize_patent_number(number: str, kind: str = "auto") -> dict:
     """
     特許の出願番号・公開番号などを、特許庁API用の形式に変換する（API回数は消費しない）。
@@ -399,6 +442,7 @@ async def get_api_quota_status() -> dict:
         case_number_reference.API_NAME,
         cite_doc_info.API_NAME,
         jpp_fixed_address.API_NAME,
+        pct_national_phase_application_number.API_NAME,
     ]
     apis = {}
     for api_name in api_names:
