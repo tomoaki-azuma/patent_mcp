@@ -453,6 +453,44 @@ Swagger定義は2026-12-09に、3.8〜3.12節と同じ方法で抽出した
 
 ---
 
+### 3.14 pct_national_phase_application_number（特許PCT出願の日本国内移行後の出願番号取得API）の定義
+
+Swagger定義は2026-12-09に、3.8〜3.13節と同じ方法で抽出した
+（`docs/openapi/pct_national_phase_application_number_response_schema.json`に生データを保存）。
+
+case_number_referenceと同様、**「種別」と「案件番号」の2つのパスパラメータ**を取る。
+国際出願番号または国際公開番号を指定すると、PCT出願が日本国内移行した後の
+（国内の）出願番号を取得できる。
+
+- `GET /patent/v1/pct_national_phase_application_number/{種別}/{案件番号}`
+  - `種別`：`international_application`（国際出願番号）／`international_publication`（国際公開番号）のいずれか
+  - `案件番号`：種別に応じた形式
+    - `international_application`：国コード2文字＋西暦4桁＋0埋め6桁（例：`JP2019011858`）
+    - `international_publication`：`WO`＋西暦4桁＋0埋め6桁
+- 返り得るstatusCode：100 正常／107 該当データなし／203 アクセス上限超過／204 パラメーター不正／
+  208 入力不可文字／210 トークン無効／302 タイムアウト／303 アクセス集中／999 想定外エラー
+  （111は無い）。HTTPステータスとの対応は3.5.1節の表と同一（200/401/429/500/504）。
+- **1日のアクセス上限は400回**（3.6節参照）。
+
+**`result.data` の項目**（単一フィールドのみ）：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号（日本国内移行後、10桁） |
+
+**実装上の注意**：
+- case_number_referenceと同じ理由（URL形状が種別＋案件番号の2パラメータ）で、
+  `apis/_common.py`の`fetch_progress`は使わず、`apis/pct_national_phase_application_number.py`
+  に専用の取得フローを実装する。キャッシュキーは`種別:正規化後の番号`とする。
+- `種別`に応じた番号正規化は、`numbers.py`の`normalize_international_application_number`
+  （`international_application`）／`normalize_international_publication_number`
+  （`international_publication`）を使う（いずれもPhase 1の4.4節で関数のみ実装済み。
+  このAPIが初めての実使用先になる）。
+- **MCPツールの返却で行う加工**：単一フィールドのみで日付・コード値が無いため不要。
+  `summary`も付けない。
+
+---
+
 ## 4. 番号の正規化・変換（`numbers.py`）
 
 API呼び出しの前に必ず通す。**この処理はAPIを呼ばないので、アクセス回数を消費しない。**
