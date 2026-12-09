@@ -17,21 +17,12 @@ from ._common import (
     BibliographyInformation,
     DivisionalApplicationInformation,
     ParentApplicationInformation,
+    PriorityRightInformation,
     enrich_progress_data,
     fetch_progress,
 )
 
 API_NAME = "app_progress"
-
-
-class PriorityRightInformation(AllowExtra):
-    parisPriorityApplicationNumber: str = ""
-    parisPriorityDate: str = ""
-    parisPriorityCountryCd: str = ""
-    nationalPriorityLawCd: str = ""
-    nationalPriorityApplicationNumber: str = ""
-    nationalPriorityInternationalApplicationNumber: str = ""
-    nationalPriorityDate: str = ""
 
 
 class AppProgressData(AllowExtra):

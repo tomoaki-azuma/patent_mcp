@@ -320,6 +320,34 @@ Swagger定義は2026-12-09に、3.8節と同じ方法（Chromeブラウザで`wi
 
 ---
 
+### 3.10 priority_right_app_info（特許優先基礎出願情報取得API）の定義
+
+Swagger定義は2026-12-09に、3.8・3.9節と同じ方法で抽出した
+（`docs/openapi/priority_right_app_info_response_schema.json`に生データを保存）。
+
+- `GET /patent/v1/priority_right_app_info/{出願番号}`、出願番号は `^[0-9]{10}$`（例：`2020008423`）。app_progressと同じ。
+- 返り得るHTTPステータス／statusCodeの組み合わせはapp_progressと同一：
+  HTTP 200→`100`/`107`/`203`/`208`/`999`、401→`210`、429→`303`、500→`999`、504→`302`/`999`。
+- `result`の構造も同一。**1日のアクセス上限は60回**（divisional_app_infoと同じ。3.6節参照）。
+
+**`result.data` の項目**（divisional_app_infoと同様、発明の名称・出願人・書類一覧等は
+含まない。優先権基礎情報のみに特化したAPI）：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号 |
+| `priorityRightInformation[]` | 優先権基礎情報：`parisPriorityApplicationNumber`／`parisPriorityDate`／`parisPriorityCountryCd`（パリ優先の出願番号・主張日・国コード）、`nationalPriorityLawCd` 国内優先権四法コード、`nationalPriorityApplicationNumber`、`nationalPriorityInternationalApplicationNumber`、`nationalPriorityDate` |
+
+`priorityRightInformation[]`はapp_progressの同名項目と全く同じ構造
+（`_common.py`の共有モデルを再利用する）。
+
+**MCPツールの返却で行う加工**：
+- `parisPriorityDate`／`nationalPriorityDate`に`*_iso`を併記する。
+- divisional_app_infoと同様、`summary`は付けない。
+- `nationalPriorityLawCd`のコード値の意味は、app_progressと同様に変換しない（未確定事項）。
+
+---
+
 ## 4. 番号の正規化・変換（`numbers.py`）
 
 API呼び出しの前に必ず通す。**この処理はAPIを呼ばないので、アクセス回数を消費しない。**

@@ -69,6 +69,16 @@ class BibliographyInformation(AllowExtra):
     documentList: list[DocumentListItem] = Field(default_factory=list)
 
 
+class PriorityRightInformation(AllowExtra):
+    parisPriorityApplicationNumber: str = ""
+    parisPriorityDate: str = ""
+    parisPriorityCountryCd: str = ""
+    nationalPriorityLawCd: str = ""
+    nationalPriorityApplicationNumber: str = ""
+    nationalPriorityInternationalApplicationNumber: str = ""
+    nationalPriorityDate: str = ""
+
+
 class ParentApplicationInformation(AllowExtra):
     parentApplicationNumber: str = ""
     filingDate: str = ""
