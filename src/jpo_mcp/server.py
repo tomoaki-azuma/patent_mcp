@@ -1,0 +1,186 @@
+"""FastMCPエントリポイント・ツール定義（SPEC.md 7章, 9.3）。"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
+
+import httpx
+from fastmcp import FastMCP
+from fastmcp.server.auth import StaticTokenVerifier
+from fastmcp.server.dependencies import get_access_token
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+
+from .apis import patent_progress
+from .auth import TokenManager
+from .client import JpoApiClient
+from .config import Settings, get_settings
+from .numbers import NumberValidationError, normalize_number
+from .quota import QuotaManager
+
+logger = logging.getLogger("jpo_mcp")
+
+_state: dict[str, Any] = {}
+
+
+def _build_auth(settings: Settings) -> StaticTokenVerifier | None:
+    """MCPサーバー入口でのBearer認証（SPEC.md 9.3）。
+
+    `MCP_AUTH_TOKENS` の各トークンに、ログ用の匿名の利用者ID（user1, user2, ...）
+    を割り当てる。実際のトークン文字列はログに出さない。
+    """
+    token_list = settings.mcp_auth_token_list
+    if not token_list:
+        logger.warning(
+            "MCP_AUTH_TOKENS が設定されていません。認証なしでMCPサーバーに接続できます。"
+        )
+        return None
+    tokens = {
+        token: {"client_id": f"user{i + 1}", "scopes": []}
+        for i, token in enumerate(token_list)
+    }
+    return StaticTokenVerifier(tokens=tokens)
+
+
+def _caller_id() -> str:
+    try:
+        token = get_access_token()
+    except Exception:  # noqa: BLE001 - 認証なし構成等では取得できない場合がある
+        token = None
+    return getattr(token, "client_id", None) or "unknown"
+
+
+@asynccontextmanager
+async def _lifespan(_server: FastMCP) -> AsyncIterator[None]:
+    settings = get_settings()
+    quota_manager = QuotaManager(settings)
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0)) as http_client:
+        token_manager = TokenManager(settings, http_client)
+        jpo_client = JpoApiClient(settings, http_client, token_manager, quota_manager)
+        _state["settings"] = settings
+        _state["quota"] = quota_manager
+        _state["client"] = jpo_client
+        try:
+            yield
+        finally:
+            _state.clear()
+
+
+mcp = FastMCP(
+    "jpo-patent-mcp",
+    instructions="特許庁 特許情報取得API（特許経過情報）をMCPツールとして提供します。",
+    auth=_build_auth(get_settings()),
+    lifespan=_lifespan,
+)
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health_check(_request: Request) -> JSONResponse:
+    """Docker healthcheck用（SPEC.md 9.2）。MCP認証を経由しない。"""
+    return JSONResponse({"status": "ok"})
+
+
+@mcp.tool
+async def get_patent_progress(application_number: str, force_refresh: bool = False) -> dict:
+    """
+    特許出願の経過情報を、特許庁の特許情報取得API（特許経過情報 app_progress）から取得する。
+
+    出願番号に紐づく次の情報を返す：
+    発明の名称、出願人・代理人（申請人コード付き）、出願日、公開番号・公開日、
+    公表番号、登録番号・登録日、国際出願番号・国際公開番号、権利の抹消識別・
+    存続期間満了日・権利消滅日、優先権基礎情報（パリ優先・国内優先）、原出願情報、
+    分割出願群の情報（世代を含む）、および書類一覧（受付・発送・作成日、書類名、
+    書類コード、書類実体の有無など）。審査の経過（拒絶理由通知、意見書、補正書、
+    特許査定など）は書類一覧から時系列で読み取れる。
+
+    Args:
+        application_number: 特許の出願番号。次のような表記を受け付け、自動で10桁
+            （西暦4桁＋通番6桁）に変換する。
+            「2020008423」「特願2020-008423」「特願平10-123456」「特願昭63-12345」
+        force_refresh: True のとき、キャッシュを使わず API を呼び出す。
+
+    Returns:
+        ok, found, application_number（正規化前後）, data, quota（残回数）,
+        source（api/cache）, warnings, message を含む dict。
+
+    Notes:
+        - 1日のアクセス上限：800回（事務所全体で共有）。
+        - 平成・令和以外の番号は提供対象外（statusCode 111）。
+    """
+    caller = _caller_id()
+    logger.info("[%s] get_patent_progress: %s (force_refresh=%s)", caller, application_number, force_refresh)
+    return await patent_progress.fetch_patent_progress(
+        client=_state["client"],
+        quota=_state["quota"],
+        application_number=application_number,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
+def normalize_patent_number(number: str, kind: str = "auto") -> dict:
+    """
+    特許の出願番号・公開番号などを、特許庁API用の形式に変換する（API回数は消費しない）。
+    和暦（昭和・平成・令和）は西暦に変換する。
+    kind: "application" | "publication" | "international_application" |
+          "international_publication" | "auto"
+    """
+    try:
+        result = normalize_number(number, kind=kind)
+    except NumberValidationError as exc:
+        return {
+            "ok": False,
+            "api": "normalize_patent_number",
+            "input": {"original": number, "normalized": None, "era_converted": False},
+            "data": None,
+            "warnings": [],
+            "message": exc.message,
+            "error": {"http_status": None, "api_status_code": None, "kind": "validation"},
+        }
+    return {
+        "ok": True,
+        "api": "normalize_patent_number",
+        "input": {
+            "original": result.original,
+            "normalized": result.normalized,
+            "number_type": result.number_type,
+            "era_converted": result.era_converted,
+        },
+        "data": {"normalized": result.normalized, "number_type": result.number_type},
+        "warnings": result.warnings,
+        "message": "変換しました。",
+    }
+
+
+@mcp.tool
+async def get_api_quota_status() -> dict:
+    """
+    特許庁APIの、API毎の1日あたりアクセス上限・本日の使用数（自前カウント）・
+    APIが最後に返した残回数とその取得時刻を返す（API回数は消費しない）。
+    """
+    status = await _state["quota"].get_status(patent_progress.API_NAME)
+    return {
+        "ok": True,
+        "apis": {
+            status.api_name: {
+                "daily_limit": status.daily_limit,
+                "used_today": status.used_today,
+                "remote_remaining": status.remote_remaining,
+                "remote_fetched_at": status.remote_fetched_at,
+                "warning": status.warning,
+            }
+        },
+    }
+
+
+def main() -> None:
+    settings = get_settings()
+    logging.basicConfig(level=settings.log_level)
+    mcp.run(transport="http", host=settings.mcp_host, port=settings.mcp_port)
+
+
+if __name__ == "__main__":
+    main()

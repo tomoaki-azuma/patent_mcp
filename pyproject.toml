@@ -1,0 +1,37 @@
+[project]
+name = "jpo-patent-mcp"
+version = "0.1.0"
+description = "特許庁 特許情報取得API MCPサーバー"
+authors = [
+    { name = "tomoaki-azuma", email = "azumau@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastmcp>=4.2.7",
+    "httpx[http2]>=0.29.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+]
+
+[project.scripts]
+jpo-mcp = "jpo_mcp.server:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "jpo_mcp"
+
+[dependency-groups]
+dev = [
+    "freezegun>=1.5.5",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

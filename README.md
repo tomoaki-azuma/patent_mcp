@@ -1,0 +1,147 @@
+# jpo-patent-mcp
+
+特許庁「特許情報取得API」の国内特許情報取得API（特許出願に関する情報）を、
+事務所内 Claude Desktop / Claude Code から利用するための MCP サーバー（Phase 1）。
+
+Phase 1 で実装済みのツールは以下の3つ。
+
+- `get_patent_progress`：特許経過情報取得API（`app_progress`）
+- `normalize_patent_number`：出願番号等の正規化（API呼び出しなし）
+- `get_api_quota_status`：アクセス上限・残回数の確認（API呼び出しなし）
+
+詳細な仕様は [`docs/SPEC.md`](docs/SPEC.md)、仕様と異なる判断・未確定事項の記録は
+[`docs/DECISIONS.md`](docs/DECISIONS.md) を参照。
+
+---
+
+## 1. Ubuntu（LAN内サーバー）での起動手順
+
+### 1.1 事前準備
+
+```bash
+# uv のインストール（未インストールの場合）
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# リポジトリを配置した後
+cd jpo-patent-mcp
+cp .env.example .env
+```
+
+`.env` を編集し、以下を設定する。
+
+| 変数 | 内容 |
+|---|---|
+| `JPO_TOKEN_URL` | 特許庁から通知されるトークン取得エンドポイント |
+| `JPO_USERNAME` / `JPO_PASSWORD` | 特許庁APIの利用者認証情報 |
+| `MCP_AUTH_TOKENS` | LAN内クライアント用のBearerトークン（カンマ区切り、利用者ごとに発行） |
+
+> **注意**：`.env` の各変数にインラインコメント（`KEY=value # comment`）を付けないこと。
+> Docker の `env_file` 読み込みはインラインコメントを値の一部として読み込んでしまう
+> （詳細は `docs/DECISIONS.md` 1.5章）。コメントは変数の前の行に書く。
+
+`MCP_AUTH_TOKENS` を空にすると、MCPサーバーは認証なしで起動する（起動ログに警告が出る）。
+LAN内であっても、事務所の複数端末からアクセスする運用では必ずトークンを発行すること。
+
+### 1.2 Docker での起動
+
+```bash
+docker compose build
+docker compose up -d
+docker compose logs -f
+```
+
+- データ（アクセス回数・キャッシュ）は名前付きボリューム `jpo_data`（コンテナ内 `/data`）に保存される。
+- ヘルスチェック：`http://<ubuntu-ip>:8000/health`（MCP認証を経由しない）。
+- 再起動方針：`restart: unless-stopped`。
+
+### 1.3 ファイアウォール（ufw）
+
+MCPサーバーのポート（既定8000）は、事務所のサブネットからのみアクセスできるように制限する。
+
+```bash
+# 例：事務所のサブネットが 192.168.10.0/24 の場合
+sudo ufw allow from 192.168.10.0/24 to any port 8000 proto tcp
+sudo ufw deny 8000/tcp
+```
+
+実際のサブネットに合わせて変更すること。Phase 1 はLAN内のHTTPのみ対応。HTTPS化（Caddy等の
+リバースプロキシ）はPhase 2で検討する。
+
+---
+
+## 2. Claude Desktop からの接続
+
+`claude_desktop_config.json` に以下を追加する（`mcp-remote` を使用）。
+
+```json
+{
+  "mcpServers": {
+    "jpo-patent": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote", "http://<ubuntu-ip>:8000/mcp",
+        "--header", "Authorization: Bearer ${MCP_TOKEN}",
+        "--allow-http"
+      ],
+      "env": { "MCP_TOKEN": "<自分に発行されたトークン>" }
+    }
+  }
+}
+```
+
+- `<ubuntu-ip>` はLAN内のUbuntuホストのIPアドレスに置き換える。
+- `--allow-http` はHTTP（非TLS）接続を許可するフラグ。`mcp-remote` の最新版で
+  引数が変わっている場合があるため、`npx -y mcp-remote --help` で確認すること。
+- `MCP_AUTH_TOKENS` を空にして認証なしで運用している場合は `--header` 行を削除してよい
+  （推奨しない）。
+
+## 3. Claude Code からの接続
+
+```bash
+claude mcp add --transport http jpo-patent http://<ubuntu-ip>:8000/mcp \
+  --header "Authorization: Bearer <自分に発行されたトークン>"
+```
+
+---
+
+## 4. 開発・テスト
+
+```bash
+uv sync
+uv run pytest
+```
+
+- 実際の特許庁APIは呼ばない（`respx` でHTTP通信をモックする。`CLAUDE.md` の方針）。
+- `numbers.py`（番号正規化）は `docs/SPEC.md` 4章の表を網羅的にテストしている。
+- `client.py` は、正常系・107（該当データなし）・203（アクセス上限超過）・
+  401+210（トークン無効→再取得）・429+303・500+999・504+302・通信エラーの
+  各シナリオをテストしている。
+
+ローカルでサーバーを起動する場合：
+
+```bash
+uv run jpo-mcp
+```
+
+---
+
+## 5. 運用上の注意
+
+- **アクセス回数**：`app_progress` の1日の上限は800回（事務所全体で共有）。
+  上限に達すると `get_patent_progress` はAPIを呼ばずにエラーを返す。
+  `get_api_quota_status` で本日の使用数・上限・APIが最後に返した残回数を確認できる。
+- **キャッシュ**：同じ出願番号への問い合わせは既定24時間キャッシュされる
+  （`CACHE_TTL_HOURS` で変更可能）。最新情報が必要な場合は `force_refresh=true` を指定する。
+- **ログ**：誰がどの出願番号を照会したかは、MCPサーバーのログに利用者ID
+  （`MCP_AUTH_TOKENS` の各トークンに割り当てた `user1`, `user2`, ... という匿名ID）
+  と出願番号で記録される。実際のトークン文字列はログに出力しない。
+- **実APIでの疎通確認**：アクセス回数を消費するため、実行前に必ずユーザーの了承を得ること
+  （`docs/SPEC.md` 8章タスク12）。
+
+---
+
+## 6. Phase 2 以降
+
+Phase 1 は特許経過情報取得API（`app_progress`）のみ対応。シンプル版特許経過情報、
+特許分割出願情報などのJSON系APIはPhase 2、Zip内XML系API（特許申請書類等）はPhase 3で
+対応する（`docs/SPEC.md` 11章）。着手順はユーザーの指示を待つ。
