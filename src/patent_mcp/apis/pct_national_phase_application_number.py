@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 from pydantic import BaseModel, ConfigDict
 
-from ._common import now_iso
+from ._common import build_reference_success_payload, now_iso, quota_block_from_status
 from ..client import JpoApiClient
 from ..errors import api_status_info
 from ..numbers import (
@@ -72,6 +72,7 @@ async def fetch_pct_national_phase_application_number(
                 "（international_application／international_publicationのいずれかを指定してください）"
             ),
             "error": {"http_status": None, "api_status_code": None, "kind": "validation"},
+            "jplatpat_url": None,
         }
 
     try:
@@ -89,6 +90,7 @@ async def fetch_pct_national_phase_application_number(
             "warnings": [],
             "message": exc.message,
             "error": {"http_status": None, "api_status_code": None, "kind": "validation"},
+            "jplatpat_url": None,
         }
 
     warnings = list(normalized.warnings)
@@ -100,12 +102,23 @@ async def fetch_pct_national_phase_application_number(
         cached = await quota.get_cache(API_NAME, cache_key)
         if cached is not None:
             cached_payload, fetched_at = cached
-            payload = dict(cached_payload)
-            payload["source"] = "cache"
-            payload["fetched_at"] = fetched_at
-            payload["input"] = input_payload
-            payload["warnings"] = warnings + list(payload.get("warnings", []))
-            return payload
+            raw_data = cached_payload.get("raw_data")
+            if raw_data is not None:
+                # 生データのみ復元し、message／jplatpat_urlは常に現在のロジックで
+                # 作り直す（docs/DECISIONS.md参照）。
+                quota_block = cached_payload.get("quota") or await quota_block_from_status(
+                    quota, API_NAME, None
+                )
+                return build_reference_success_payload(
+                    api_name=API_NAME,
+                    input_payload=input_payload,
+                    data=raw_data,
+                    quota_block=quota_block,
+                    source="cache",
+                    fetched_at=fetched_at,
+                    warnings=warnings,
+                )
+            # raw_dataを持たない旧形式のキャッシュは無視し、APIを呼び直す。
 
     try:
         await quota.ensure_available(API_NAME)
@@ -122,21 +135,13 @@ async def fetch_pct_national_phase_application_number(
             "warnings": warnings,
             "message": str(exc),
             "error": {"http_status": None, "api_status_code": "203", "kind": "quota_exceeded"},
+            "jplatpat_url": None,
         }
 
     result = await client.get_json(
         API_NAME, f"pct_national_phase_application_number/{kind}/{normalized.normalized}"
     )
-
-    status = await quota.get_status(API_NAME)
-    remaining = (
-        result.remain_access_count if result.remain_access_count is not None else status.remaining
-    )
-    quota_block = {
-        "remaining": remaining,
-        "daily_limit": status.daily_limit,
-        "warning": status.warning,
-    }
+    quota_block = await quota_block_from_status(quota, API_NAME, result.remain_access_count)
 
     if not result.ok:
         return {
@@ -151,6 +156,7 @@ async def fetch_pct_national_phase_application_number(
             "warnings": warnings + result.warnings,
             "message": result.error.message if result.error else "不明なエラーです。",
             "error": result.error.to_dict() if result.error else None,
+            "jplatpat_url": None,
         }
 
     if not result.found:
@@ -166,24 +172,21 @@ async def fetch_pct_national_phase_application_number(
             "fetched_at": now_iso(),
             "warnings": warnings,
             "message": info.message or "該当するデータがありません。",
+            "jplatpat_url": None,
         }
 
     model = PctNationalPhaseApplicationNumberData.model_validate(result.data or {})
     data = model.model_dump()
 
-    remaining_text = f"本日の残りアクセス回数：{quota_block['remaining']}回" if quota_block["remaining"] is not None else ""
-    payload = {
-        "ok": True,
-        "found": True,
-        "api": API_NAME,
-        "input": input_payload,
-        "data": data,
-        "quota": quota_block,
-        "source": "api",
-        "fetched_at": now_iso(),
-        "warnings": warnings,
-        "message": f"取得しました。{remaining_text}".strip(),
-    }
+    payload = build_reference_success_payload(
+        api_name=API_NAME,
+        input_payload=input_payload,
+        data=data,
+        quota_block=quota_block,
+        source="api",
+        fetched_at=now_iso(),
+        warnings=warnings,
+    )
 
-    await quota.set_cache(API_NAME, cache_key, payload)
+    await quota.set_cache(API_NAME, cache_key, {"raw_data": data, "quota": quota_block})
     return payload

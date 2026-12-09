@@ -7,6 +7,7 @@ SPEC.md 3.7, 3.8 の「MCPツールの返却で行う加工」はこれらのAPI
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 from collections.abc import Callable
@@ -18,7 +19,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from .. import codes
 from ..client import JpoApiClient
 from ..errors import api_status_info
-from ..numbers import NormalizedNumber, NumberValidationError, normalize_application_number
+from ..numbers import (
+    NormalizedNumber,
+    NumberValidationError,
+    normalize_application_number,
+    normalize_publication_number,
+)
 from ..quota import QuotaExceededError, QuotaManager
 
 JST = ZoneInfo("Asia/Tokyo")
@@ -125,11 +131,29 @@ def add_code_name(d: dict, field: str, table: dict[str, str]) -> None:
 # --- app_progress / app_progress_simple 専用の加工（SPEC.md 3.7, 3.8） ---
 
 
+#: erasureIdentifierのうち「抹消なし」を意味すると実データで確認できた値。
+#: 特願2019-097535（特許第6773840号、登録済みで2026年時点も年金納付済み）で
+#: erasureIdentifier="00"だったことから判明（docs/DECISIONS.md参照）。
+#: それ以外のコード値の意味は依然未確定。
+_ERASURE_IDENTIFIER_NONE_VALUES = {"", "00"}
+
+
 def _build_rights_status(data: dict) -> str:
-    if data.get("erasureIdentifier") or data.get("disappearanceDate"):
+    # disappearanceDate（本権利消滅日）はSPEC.md上も意味が確定したフィールドなので、
+    # 値が入っていれば確定的に「権利消滅」と言い切る。erasureIdentifier（抹消識別）は
+    # 「00」（抹消なし）以外のコード値の意味が未確定（docs/DECISIONS.md参照）のため、
+    # disappearanceDateが無い状態で「00」以外の値がある場合のみ「可能性」の曖昧な
+    # 表現に留める。
+    disappearance_date = data.get("disappearanceDate")
+    if disappearance_date:
+        display_date = data.get("disappearanceDate_iso") or disappearance_date
+        return f"権利消滅（{display_date}）"
+    erasure_identifier = data.get("erasureIdentifier") or ""
+    if erasure_identifier not in _ERASURE_IDENTIFIER_NONE_VALUES:
         return (
-            "権利は消滅・抹消している可能性があります"
-            "（erasureIdentifier／disappearanceDateを確認してください）。"
+            "権利が抹消されている可能性があります"
+            f"（erasureIdentifier={erasure_identifier!r}。本権利消滅日は未登録です。"
+            "詳細は書類一覧を確認してください）。"
         )
     if data.get("expireDate"):
         return f"存続期間満了日：{data['expireDate']}"
@@ -225,7 +249,7 @@ def _input_payload(normalized: NormalizedNumber) -> dict:
     }
 
 
-async def _quota_block(quota: QuotaManager, api_name: str, remain_from_response: int | None) -> dict:
+async def quota_block_from_status(quota: QuotaManager, api_name: str, remain_from_response: int | None) -> dict:
     status = await quota.get_status(api_name)
     remaining = remain_from_response if remain_from_response is not None else status.remaining
     return {
@@ -235,11 +259,238 @@ async def _quota_block(quota: QuotaManager, api_name: str, remain_from_response:
     }
 
 
-def _success_message(quota_block: dict) -> str:
+#: J-PlatPatの固定URLの形。出願番号（西暦4桁＋通番6桁の10桁）から機械的に組み立てられる
+#: ことをブラウザで実際に確認済み（docs/DECISIONS.md参照）。法域コードは「10」固定で、
+#: 本リポジトリが扱う出願番号はすべて特許（`normalize_application_number`が実用新案等を
+#: 拒否するため）なので、実用新案用の別コードを考慮する必要はない。
+_JPLATPAT_FIXED_ADDRESS_TEMPLATE = "https://www.j-platpat.inpit.go.jp/c1801/PU/JP-{year}-{seq}/10/ja"
+
+
+def build_jplatpat_url(application_number_10digit: str | None) -> str | None:
+    """正規化済み出願番号（10桁）からJ-PlatPat固定URLを組み立てる。
+
+    形式に合わない場合はNoneを返す（API呼び出しなしのローカル変換）。
+    """
+    if not application_number_10digit or not re.fullmatch(
+        r"[0-9]{10}", application_number_10digit
+    ):
+        return None
+    year, seq = application_number_10digit[:4], application_number_10digit[4:]
+    return _JPLATPAT_FIXED_ADDRESS_TEMPLATE.format(year=year, seq=seq)
+
+
+#: 出願番号からURLを組み立てられなかった場合のフォールバック文言。
+JPP_FIXED_ADDRESS_HINT = (
+    "🔗 詳細はJ-PlatPatで確認できます（「jplatpatを確認して」とお尋ねください）。"
+)
+
+
+def jplatpat_hint(application_number_10digit: str | None) -> str:
+    """出願番号からJ-PlatPat固定URLを案内する一文を組み立てる。URLが組み立てられなければ
+    フォールバック文言を返す。"""
+    url = build_jplatpat_url(application_number_10digit)
+    if url:
+        return f"🔗 詳細はJ-PlatPatで確認できます：{url}"
+    return JPP_FIXED_ADDRESS_HINT
+
+
+def build_reference_success_payload(
+    *,
+    api_name: str,
+    input_payload: dict,
+    data: dict,
+    quota_block: dict,
+    source: str,
+    fetched_at: str,
+    warnings: list[str],
+) -> dict:
+    """`case_number_reference`／`pct_national_phase_application_number`用の成功payload。
+
+    `fetch_progress`とはURL形状が異なり専用の取得フローを使うが、J-PlatPat URLの
+    組み立てとmessage生成は共通化する。`data`は`applicationNumber`キーを持つ
+    レスポンスデータ（生データ。enrich等の加工はしない）。
+    """
     remaining = quota_block.get("remaining")
-    if remaining is None:
-        return "取得しました。"
-    return f"取得しました。本日の残りアクセス回数：{remaining}回"
+    base = (
+        "取得しました。"
+        if remaining is None
+        else f"取得しました。本日の残りアクセス回数：{remaining}回"
+    )
+    application_number = data.get("applicationNumber")
+    return {
+        "ok": True,
+        "found": True,
+        "api": api_name,
+        "input": input_payload,
+        "data": data,
+        "quota": quota_block,
+        "source": source,
+        "fetched_at": fetched_at,
+        "warnings": warnings,
+        "message": f"{base}\n{jplatpat_hint(application_number)}",
+        "jplatpat_url": build_jplatpat_url(application_number),
+    }
+
+
+def _success_message(
+    quota_block: dict,
+    *,
+    application_number: str | None = None,
+    suggest_jpp_fixed_address: bool = True,
+) -> str:
+    remaining = quota_block.get("remaining")
+    base = (
+        "取得しました。"
+        if remaining is None
+        else f"取得しました。本日の残りアクセス回数：{remaining}回"
+    )
+    if suggest_jpp_fixed_address:
+        return f"{base}\n{jplatpat_hint(application_number)}"
+    return base
+
+
+def _build_success_payload(
+    *,
+    api_name: str,
+    normalized: NormalizedNumber,
+    raw_data: dict,
+    enrich: Callable[[dict], dict],
+    quota_block: dict,
+    source: str,
+    fetched_at: str,
+    warnings: list[str],
+    suggest_jpp_fixed_address: bool,
+) -> dict:
+    """生データ（`raw_data`）から`enrich`・`message`を組み立てる。
+
+    api経由・cache経由のどちらでも同じ関数を通すことで、enrichやmessage生成の
+    ロジックを変更した際に、キャッシュから返るデータにも常に最新ロジックが
+    適用されるようにする（docs/DECISIONS.md参照）。
+    """
+    enriched = enrich(copy.deepcopy(raw_data))
+
+    all_warnings = list(warnings)
+    size_bytes = len(json.dumps(enriched, ensure_ascii=False).encode("utf-8"))
+    if size_bytes > LARGE_RESPONSE_WARN_BYTES:
+        all_warnings.append(
+            "レスポンスのデータサイズが大きいため、必要な項目に絞って確認することを推奨します。"
+        )
+
+    return {
+        "ok": True,
+        "found": True,
+        "api": api_name,
+        "input": _input_payload(normalized),
+        "data": enriched,
+        "quota": quota_block,
+        "source": source,
+        "fetched_at": fetched_at,
+        "warnings": all_warnings,
+        "message": _success_message(
+            quota_block,
+            application_number=normalized.normalized,
+            suggest_jpp_fixed_address=suggest_jpp_fixed_address,
+        ),
+        # message文中の自然文だけに頼らず、呼び出し側が確実に拾えるよう
+        # トップレベルのキーとしても常にURLを持たせる（docs/DECISIONS.md参照）。
+        "jplatpat_url": build_jplatpat_url(normalized.normalized),
+    }
+
+
+async def _resolve_application_number(
+    *,
+    client: JpoApiClient,
+    quota: QuotaManager,
+    raw_number: str,
+    force_refresh: bool,
+) -> tuple[NormalizedNumber | None, list[str], dict | None]:
+    """出願番号として正規化できなければ、公開番号として解釈し
+    `case_number_reference`経由で出願番号に変換する（docs/DECISIONS.md参照）。
+
+    戻り値：
+    - 成功時： (出願番号のNormalizedNumber, 追加warnings, None)
+    - 失敗時： (None, [], {"ok", "found", "message", "error", "quota"}）
+      呼び出し元がこのdictを使ってペイロードを組み立てる
+    """
+    try:
+        return normalize_application_number(raw_number), [], None
+    except NumberValidationError as app_exc:
+        app_error_message = app_exc.message
+
+    try:
+        normalize_publication_number(raw_number)
+    except NumberValidationError:
+        # 出願番号としても公開番号としても解釈できない → 元の出願番号エラーを返す
+        return (
+            None,
+            [],
+            {
+                "ok": False,
+                "found": False,
+                "message": app_error_message,
+                "error": {"http_status": None, "api_status_code": None, "kind": "validation"},
+                "quota": None,
+            },
+        )
+
+    # 循環import回避のため関数内で遅延import（case_number_reference.pyは本モジュールに依存する）
+    from .case_number_reference import fetch_case_number_reference
+
+    cnr_result = await fetch_case_number_reference(
+        client=client,
+        quota=quota,
+        kind="publication",
+        case_number=raw_number,
+        force_refresh=force_refresh,
+    )
+    if not cnr_result.get("ok"):
+        return (
+            None,
+            [],
+            {
+                "ok": False,
+                "found": False,
+                "message": (
+                    "公開番号として解釈しましたが、出願番号への変換に失敗しました："
+                    f"{cnr_result.get('message', '')}"
+                ),
+                "error": cnr_result.get("error")
+                or {"http_status": None, "api_status_code": None, "kind": "unknown"},
+                "quota": cnr_result.get("quota"),
+            },
+        )
+    if not cnr_result.get("found"):
+        return (
+            None,
+            [],
+            {
+                "ok": True,
+                "found": False,
+                "message": "公開番号として解釈しましたが、対応する出願番号が見つかりませんでした。",
+                "error": None,
+                "quota": cnr_result.get("quota"),
+            },
+        )
+
+    resolved = (cnr_result.get("data") or {}).get("applicationNumber") or ""
+    try:
+        normalized = normalize_application_number(resolved)
+    except NumberValidationError:
+        return (
+            None,
+            [],
+            {
+                "ok": False,
+                "found": False,
+                "message": "公開番号から変換された出願番号の形式が不正でした。",
+                "error": {"http_status": None, "api_status_code": None, "kind": "validation"},
+                "quota": cnr_result.get("quota"),
+            },
+        )
+    # inputに表示する「original」はユーザーが実際に入力した公開番号のままにする
+    normalized.original = raw_number
+    warning = f"公開番号として解釈し、出願番号 {normalized.normalized} に変換して照会しました。"
+    return normalized, [warning], None
 
 
 async def fetch_progress(
@@ -252,6 +503,7 @@ async def fetch_progress(
     enrich: Callable[[dict], dict],
     application_number: str,
     force_refresh: bool = False,
+    suggest_jpp_fixed_address: bool = True,
 ) -> dict:
     """出願番号1件を引数に取るJSON系APIの共通フロー（SPEC.md 6, 7.4）。
 
@@ -259,36 +511,61 @@ async def fetch_progress(
     → 加工（`enrich`）→ キャッシュ保存、の順で行う。
     app_progress・app_progress_simple・divisional_app_info など、出願番号のみを
     引数に取るAPIで共有する。`enrich` はAPIごとに異なる加工処理を渡す。
+
+    `application_number`が出願番号として解釈できない場合は、公開番号として解釈できないか
+    試し、できれば`case_number_reference`で出願番号に変換してから続行する
+    （docs/DECISIONS.md参照。公開番号指定時のみ追加で1回APIアクセスを消費する）。
     """
-    try:
-        normalized = normalize_application_number(application_number)
-    except NumberValidationError as exc:
+    normalized, resolve_warnings, resolve_error = await _resolve_application_number(
+        client=client,
+        quota=quota,
+        raw_number=application_number,
+        force_refresh=force_refresh,
+    )
+    if normalized is None:
+        assert resolve_error is not None
         return {
-            "ok": False,
-            "found": False,
+            "ok": resolve_error["ok"],
+            "found": resolve_error["found"],
             "api": api_name,
             "input": {"original": application_number, "normalized": None, "era_converted": False},
             "data": None,
-            "quota": None,
+            "quota": resolve_error["quota"],
             "source": None,
             "fetched_at": now_iso(),
             "warnings": [],
-            "message": exc.message,
-            "error": {"http_status": None, "api_status_code": None, "kind": "validation"},
+            "message": resolve_error["message"],
+            "error": resolve_error["error"],
+            "jplatpat_url": None,
         }
 
-    warnings = list(normalized.warnings)
+    warnings = list(normalized.warnings) + resolve_warnings
 
     if not force_refresh:
         cached = await quota.get_cache(api_name, normalized.normalized)
         if cached is not None:
             cached_payload, fetched_at = cached
-            payload = dict(cached_payload)
-            payload["source"] = "cache"
-            payload["fetched_at"] = fetched_at
-            payload["input"] = _input_payload(normalized)
-            payload["warnings"] = warnings + list(payload.get("warnings", []))
-            return payload
+            raw_data = cached_payload.get("raw_data")
+            if raw_data is not None:
+                # 生データのみキャッシュから復元し、enrich／messageは常に現在のロジックで
+                # 作り直す（docs/DECISIONS.md参照：ロジック変更後も古いキャッシュが
+                # 加工済みのmessage・summaryを返し続けないようにするため）。
+                quota_block = cached_payload.get("quota") or await quota_block_from_status(
+                    quota, api_name, None
+                )
+                return _build_success_payload(
+                    api_name=api_name,
+                    normalized=normalized,
+                    raw_data=raw_data,
+                    enrich=enrich,
+                    quota_block=quota_block,
+                    source="cache",
+                    fetched_at=fetched_at,
+                    warnings=warnings,
+                    suggest_jpp_fixed_address=suggest_jpp_fixed_address,
+                )
+            # raw_dataを持たない旧形式のキャッシュ（移行前に保存されたもの）は無視し、
+            # APIを呼び直して新形式で保存し直す。
 
     try:
         await quota.ensure_available(api_name)
@@ -305,10 +582,11 @@ async def fetch_progress(
             "warnings": warnings,
             "message": str(exc),
             "error": {"http_status": None, "api_status_code": "203", "kind": "quota_exceeded"},
+            "jplatpat_url": None,
         }
 
     result = await client.get_json(api_name, f"{path_prefix}/{normalized.normalized}")
-    quota_block = await _quota_block(quota, api_name, result.remain_access_count)
+    quota_block = await quota_block_from_status(quota, api_name, result.remain_access_count)
 
     if not result.ok:
         return {
@@ -323,6 +601,7 @@ async def fetch_progress(
             "warnings": warnings + result.warnings,
             "message": result.error.message if result.error else "不明なエラーです。",
             "error": result.error.to_dict() if result.error else None,
+            "jplatpat_url": None,
         }
 
     if not result.found:
@@ -338,29 +617,26 @@ async def fetch_progress(
             "fetched_at": now_iso(),
             "warnings": warnings,
             "message": info.message or "該当するデータがありません。",
+            "jplatpat_url": None,
         }
 
-    model = data_model.model_validate(result.data or {})
-    enriched = enrich(model.model_dump())
+    raw_data = data_model.model_validate(result.data or {}).model_dump()
+    payload = _build_success_payload(
+        api_name=api_name,
+        normalized=normalized,
+        raw_data=raw_data,
+        enrich=enrich,
+        quota_block=quota_block,
+        source="api",
+        fetched_at=now_iso(),
+        warnings=warnings,
+        suggest_jpp_fixed_address=suggest_jpp_fixed_address,
+    )
 
-    size_bytes = len(json.dumps(enriched, ensure_ascii=False).encode("utf-8"))
-    if size_bytes > LARGE_RESPONSE_WARN_BYTES:
-        warnings.append(
-            "レスポンスのデータサイズが大きいため、必要な項目に絞って確認することを推奨します。"
-        )
-
-    payload = {
-        "ok": True,
-        "found": True,
-        "api": api_name,
-        "input": _input_payload(normalized),
-        "data": enriched,
-        "quota": quota_block,
-        "source": "api",
-        "fetched_at": now_iso(),
-        "warnings": warnings,
-        "message": _success_message(quota_block),
-    }
-
-    await quota.set_cache(api_name, normalized.normalized, payload)
+    # messageやenrich後のdataではなく、生データ（raw_data）だけをキャッシュする。
+    # enrich／_success_messageのロジックを変更しても、次回取得時に最新ロジックで
+    # 作り直されるようにするため（docs/DECISIONS.md参照）。
+    await quota.set_cache(
+        api_name, normalized.normalized, {"raw_data": raw_data, "quota": quota_block}
+    )
     return payload

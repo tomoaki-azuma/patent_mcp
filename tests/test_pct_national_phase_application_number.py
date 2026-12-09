@@ -47,6 +47,11 @@ async def test_fetch_by_international_application_success_and_caches(
     assert payload["input"]["kind"] == "international_application"
     assert payload["input"]["normalized"] == "JP2020012345"
     assert payload["data"]["applicationNumber"] == "2020008423"
+    # applicationNumber（2020008423）からローカル生成したJ-PlatPat固定URL。
+    # messageだけでなく、message本文に頼らず拾えるトップレベルのjplatpat_urlにも入る。
+    expected_url = "https://www.j-platpat.inpit.go.jp/c1801/PU/JP-2020-008423/10/ja"
+    assert expected_url in payload["message"]
+    assert payload["jplatpat_url"] == expected_url
 
     # 2回目はキャッシュから返る
     payload2 = await fetch_pct_national_phase_application_number(
