@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from jpo_mcp.client import JpoApiClient
+from patent_mcp.client import JpoApiClient
 
 from .conftest import BASE_URL, api_response_body, mock_token_endpoint
 

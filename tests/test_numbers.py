@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from jpo_mcp.numbers import (
+from patent_mcp.numbers import (
     NumberValidationError,
     normalize_application_number,
     normalize_international_application_number,

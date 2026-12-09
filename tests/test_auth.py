@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from jpo_mcp.auth import AuthError, TokenManager
+from patent_mcp.auth import AuthError, TokenManager
 
 from .conftest import TOKEN_URL, mock_token_endpoint
 

@@ -1,14 +1,14 @@
 services:
-  jpo-patent-mcp:
+  patent_mcp:
     build: .
-    image: jpo-patent-mcp:latest
+    image: patent_mcp:latest
     restart: unless-stopped
     env_file:
       - .env
     ports:
       - "8000:8000"
     volumes:
-      - jpo_data:/data
+      - patent_mcp_data:/data
 
 volumes:
-  jpo_data:
+  patent_mcp_data:

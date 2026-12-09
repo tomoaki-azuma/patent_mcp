@@ -5,10 +5,10 @@ from collections.abc import AsyncIterator
 import httpx
 import pytest
 
-from jpo_mcp.auth import TokenManager
-from jpo_mcp.client import JpoApiClient
-from jpo_mcp.config import Settings
-from jpo_mcp.quota import QuotaManager
+from patent_mcp.auth import TokenManager
+from patent_mcp.client import JpoApiClient
+from patent_mcp.config import Settings
+from patent_mcp.quota import QuotaManager
 
 TOKEN_URL = "https://auth.example.jpo.go.jp/token"
 BASE_URL = "https://ip-data.jpo.go.jp/api/patent/v1"
@@ -61,7 +61,7 @@ def no_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
     async def _immediate(_seconds: float) -> None:
         return None
 
-    monkeypatch.setattr("jpo_mcp.client.asyncio.sleep", _immediate)
+    monkeypatch.setattr("patent_mcp.client.asyncio.sleep", _immediate)
 
 
 def mock_token_endpoint(

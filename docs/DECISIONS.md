@@ -46,7 +46,7 @@ MCP サーバーに接続できなくなる（401 Unauthorized）ことを確認
 
 - パッケージ管理は `uv`（SPEC.md通り）。公式インストーラでこのマシンにインストール済み（2026-12-08、ユーザー了承済み）。
 - Python 3.12.16 を `uv python install` で導入し、`.python-version` で固定。
-- このマシン（`/home/tomoro/dev/jpo-patent-mcp`）はSPEC.md 2章の「LAN内Ubuntu本番ホスト」である（ユーザー確認済み）。そのため Phase 1 では docker compose の起動・ポート8000での動作確認までこの場で行う。
+- このマシン（`/home/tomoro/dev/patent_mcp`。リネーム前は `/home/tomoro/dev/jpo-patent-mcp`）はSPEC.md 2章の「LAN内Ubuntu本番ホスト」である（ユーザー確認済み）。そのため Phase 1 では docker compose の起動・ポート8000での動作確認までこの場で行う。
 
 ---
 
@@ -57,7 +57,41 @@ MCP サーバーに接続できなくなる（401 Unauthorized）ことを確認
 
 ---
 
-## 4. 未解決（今後確認）
+## 4. プロジェクト名・リポジトリ名の変更（jpo-patent-mcp → patent_mcp）
+
+**日付**：2026-12-09
+
+**事象**：ユーザーから、JPO（特許庁）以外の外国特許庁APIも将来対応したいという方針が示され、
+リポジトリ・ディレクトリ名を `jpo-patent-mcp` から `patent_mcp` に変更した。
+
+**変更内容**：
+- ディレクトリ：`/home/tomoro/dev/jpo-patent-mcp` → `/home/tomoro/dev/patent_mcp`
+- Pythonパッケージ：`src/jpo_mcp/` → `src/patent_mcp/`（import文、`pyproject.toml` の
+  `project.name`・`project.scripts`・`tool.uv.build-backend.module-name` も合わせて変更）
+- Docker：イメージ名・docker-composeのサービス名を `patent_mcp`、ボリューム名を
+  `jpo_data` → `patent_mcp_data` に変更
+- FastMCPサーバーの表示名、ロガー名も `patent_mcp` に統一
+- Dockerfile内のLinuxユーザー名 `jpo` → `app`（プロジェクト名と無関係なOSユーザー名のため汎用化）
+- `docs/SPEC.md` のディレクトリ構成例（2.1節）のパス表記のみ更新。本文の仕様（Phase 1は
+  特許庁(JPO)のappprogressのみ対応という内容）自体は変更していない
+- `README.md`・`CLAUDE.md` のプロジェクト名表記を更新
+
+**変更しなかったもの**：
+- `.env.example` の `JPO_API_BASE_URL`／`JPO_TOKEN_URL`／`JPO_USERNAME`／`JPO_PASSWORD` の
+  変数名はそのまま維持。これは特許庁(JPO)固有の認証情報を指す変数であり、将来他国APIを
+  追加する際は `EPO_*`／`USPTO_*` のように国・機関ごとに接頭辞を分けて追加していく設計の方が
+  自然なため。
+- 関数・変数レベルでJPO固有の処理を指す識別子（`jpo_client`、`jpo_api_base_url`、
+  `JpoApiClient` クラス名等）は変更していない。これらは「特許庁(JPO)のAPIを呼ぶクライアント」
+  という実体を正しく表す名前であり、プロジェクト名のリネームとは独立した命名。多国対応を
+  本格的に設計する際（Phase 2以降）に、各国APIクライアントの共通化・命名規則を改めて検討する。
+
+**未対応**：多国特許庁API対応のための設計（共通インターフェース、`apis/` 配下の国別構成等）は
+今回のリネームの範囲外。着手時に別途SPEC.mdの改訂を行う。
+
+---
+
+## 5. 未解決（今後確認）
 
 | # | 事項 | 状況 |
 |---|---|---|
