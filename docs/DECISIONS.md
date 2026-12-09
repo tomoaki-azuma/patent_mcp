@@ -91,10 +91,44 @@ MCP サーバーに接続できなくなる（401 Unauthorized）ことを確認
 
 ---
 
-## 5. 未解決（今後確認）
+## 6. app_progress_simple のSwagger定義取得（Phase 2着手時）
+
+**日付**：2026-12-09
+
+**経緯**：`docs/SPEC.md` には app_progress_simple の項目定義が転記されていなかった
+（Phase 1着手時点ではapp_progressのみ必要だったため）。Phase 2着手にあたり、ユーザーの
+了承を得て、ClaudeがChromeブラウザでSwagger UI（`https://ip-data.jpo.go.jp/api_guide/api_reference.html`）
+を開き、`window.ui.specSelectors.specJson().toJS()` を実行して
+`/patent/v1/app_progress_simple/{出願番号}` の定義を抽出した。生のレスポンススキーマJSONは
+`docs/openapi/app_progress_simple_response_schema.json` に保存し、転記した内容は
+`docs/SPEC.md` 3.8節に記載した。
+
+**発見した食い違い**：Swaggerスキーマ上、`documentSeparator`のpatternが`^[0-9]{1}$`
+（数字1桁）、`documentCode`のpatternが`^[0-9]{7}$`（数字7桁）となっている。しかし
+app_progress（通常版）の実API疎通確認（本書1章関連、出願番号`JP2016182538`）では、
+`documentSeparator`は`S`/`Z`/`M`/`L`/`Y`/`K`/`C`等の英字、`documentCode`は`A63`/`A131`等の
+英数字混在だった。両APIは同一の特許庁内部データ（書類一覧）を参照しているはずなので、
+Swagger側のpattern記述がコピー&ペースト等で誤っている可能性が高いと判断した。
+**対応**：app_progress_simpleの実装でも、app_progressと同じコード表
+（`codes.py`のDOCUMENT_SEPARATOR）を適用する。documentCodeは今まで通り変換しない。
+
+**確認結果（2026-12-09、実API疎通確認）**：出願番号`JP2016182538`で
+`get_patent_progress_simple`を実際に呼び出し、確定した。`documentSeparator`は
+`S`（書誌）／`Z`（図面）／`M`（明細書）／`L`（請求の範囲）／`Y`（要約書）／
+`K`（起案書）／`C`（庁内書類）の英字、`documentCode`は`A63`／`A131`／`A02`等の
+英数字混在で、app_progressと完全に同じ形式だった。Swaggerスキーマの
+`^[0-9]{1}$`／`^[0-9]{7}$`という記述は誤り（JPO側のドキュメント生成時の
+コピー&ペースト等のミスと推測）と確定した。実装（`codes.py`のDOCUMENT_SEPARATOR
+をそのまま適用）は変更不要。
+
+---
+
+## 7. 未解決（今後確認）
 
 | # | 事項 | 状況 |
 |---|---|---|
 | 2 | `erasureIdentifier`／`nationalPriorityLawCd` のコード値の意味 | 未確認。元の値をそのまま返し、変換しない（SPEC.md 3.7の方針通り） |
 | 3 | 旧形式の国際出願番号・国際公開番号がAPIで通るか | Phase 1では関数と単体テストまで。1-14実装時（Phase 2以降）に確認 |
 | 4 | 残回数がリセットされる時刻（JST 0時） | SPEC.mdの想定通りJST 0時として実装。実際の挙動は運用で確認 |
+
+（解決済み：app_progress_simpleの`documentSeparator`／`documentCode`は6章の通り2026-12-09に実API疎通確認で確定）
