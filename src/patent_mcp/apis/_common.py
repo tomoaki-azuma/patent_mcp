@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -68,7 +69,27 @@ class BibliographyInformation(AllowExtra):
     documentList: list[DocumentListItem] = Field(default_factory=list)
 
 
-# --- 加工処理（SPEC.md 3.7, 3.8「MCPツールの返却で行う加工」） ---
+class ParentApplicationInformation(AllowExtra):
+    parentApplicationNumber: str = ""
+    filingDate: str = ""
+
+
+class DivisionalApplicationInformation(AllowExtra):
+    applicationNumber: str = ""
+    publicationNumber: str = ""
+    ADPublicationNumber: str = ""
+    nationalPublicationNumber: str = ""
+    ADNationalPublicationNumber: str = ""
+    registrationNumber: str = ""
+    internationalApplicationNumber: str = ""
+    internationalPublicationNumber: str = ""
+    erasureIdentifier: str = ""
+    expireDate: str = ""
+    disappearanceDate: str = ""
+    divisionalGeneration: str = ""
+
+
+# --- 加工処理で使う共通ヘルパー（各APIのenrich関数から利用する） ---
 
 
 def _iso_date(value: object) -> str | None:
@@ -77,18 +98,21 @@ def _iso_date(value: object) -> str | None:
     return None
 
 
-def _add_date_iso(d: dict, field: str) -> None:
+def add_date_iso(d: dict, field: str) -> None:
     iso = _iso_date(d.get(field))
     if iso:
         d[f"{field}_iso"] = iso
 
 
-def _add_code_name(d: dict, field: str, table: dict[str, str]) -> None:
+def add_code_name(d: dict, field: str, table: dict[str, str]) -> None:
     value = d.get(field)
     if isinstance(value, str):
         name = codes.code_name(table, value)
         if name:
             d[f"{field}_name"] = name
+
+
+# --- app_progress / app_progress_simple 専用の加工（SPEC.md 3.7, 3.8） ---
 
 
 def _build_rights_status(data: dict) -> str:
@@ -144,31 +168,31 @@ def enrich_progress_data(data: dict) -> dict:
     （docs/DECISIONS.md参照）のため変換しない。
     """
     for field in _TOP_LEVEL_DATE_FIELDS:
-        _add_date_iso(data, field)
+        add_date_iso(data, field)
 
     for attorney in data.get("applicantAttorney", []):
-        _add_code_name(attorney, "applicantAttorneyClass", codes.APPLICANT_ATTORNEY_CLASS)
+        add_code_name(attorney, "applicantAttorneyClass", codes.APPLICANT_ATTORNEY_CLASS)
 
     for priority in data.get("priorityRightInformation", []):
-        _add_date_iso(priority, "parisPriorityDate")
-        _add_date_iso(priority, "nationalPriorityDate")
+        add_date_iso(priority, "parisPriorityDate")
+        add_date_iso(priority, "nationalPriorityDate")
 
     parent = data.get("parentApplicationInformation")
     if parent:
-        _add_date_iso(parent, "filingDate")
+        add_date_iso(parent, "filingDate")
 
     for divisional in data.get("divisionalApplicationInformation", []):
-        _add_date_iso(divisional, "expireDate")
-        _add_date_iso(divisional, "disappearanceDate")
+        add_date_iso(divisional, "expireDate")
+        add_date_iso(divisional, "disappearanceDate")
 
     for bibliography in data.get("bibliographyInformation", []):
-        _add_code_name(bibliography, "numberType", codes.NUMBER_TYPE)
+        add_code_name(bibliography, "numberType", codes.NUMBER_TYPE)
         documents = bibliography.get("documentList", [])
         for document in documents:
-            _add_date_iso(document, "legalDate")
-            _add_code_name(document, "irirFlg", codes.IB_DOCUMENT_FLAG)
-            _add_code_name(document, "availabilityFlag", codes.DOCUMENT_EXISTENCE)
-            _add_code_name(document, "documentSeparator", codes.DOCUMENT_SEPARATOR)
+            add_date_iso(document, "legalDate")
+            add_code_name(document, "irirFlg", codes.IB_DOCUMENT_FLAG)
+            add_code_name(document, "availabilityFlag", codes.DOCUMENT_EXISTENCE)
+            add_code_name(document, "documentSeparator", codes.DOCUMENT_SEPARATOR)
         documents.sort(key=lambda doc: doc.get("legalDate") or "")
         bibliography["documentList"] = documents
 
@@ -215,14 +239,16 @@ async def fetch_progress(
     api_name: str,
     path_prefix: str,
     data_model: type[BaseModel],
+    enrich: Callable[[dict], dict],
     application_number: str,
     force_refresh: bool = False,
 ) -> dict:
     """出願番号1件を引数に取るJSON系APIの共通フロー（SPEC.md 6, 7.4）。
 
     正規化 → キャッシュ確認 → 上限チェック → API呼び出し → `data_model` でパース
-    → 加工（`enrich_progress_data`）→ キャッシュ保存、の順で行う。
-    app_progress・app_progress_simple など、出願番号のみを引数に取るAPIで共有する。
+    → 加工（`enrich`）→ キャッシュ保存、の順で行う。
+    app_progress・app_progress_simple・divisional_app_info など、出願番号のみを
+    引数に取るAPIで共有する。`enrich` はAPIごとに異なる加工処理を渡す。
     """
     try:
         normalized = normalize_application_number(application_number)
@@ -305,7 +331,7 @@ async def fetch_progress(
         }
 
     model = data_model.model_validate(result.data or {})
-    enriched = enrich_progress_data(model.model_dump())
+    enriched = enrich(model.model_dump())
 
     size_bytes = len(json.dumps(enriched, ensure_ascii=False).encode("utf-8"))
     if size_bytes > LARGE_RESPONSE_WARN_BYTES:

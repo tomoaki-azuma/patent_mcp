@@ -288,6 +288,38 @@ app_progressと同じ英字（`S`/`Z`/`M`/`L`/`Y`/`K`/`C`等）、`documentCode`
 
 ---
 
+### 3.9 divisional_app_info（特許分割出願情報取得API）の定義
+
+Swagger定義は2026-12-09に、3.8節と同じ方法（Chromeブラウザで`window.ui.specSelectors.specJson().toJS()`
+を実行）で抽出した（`docs/openapi/divisional_app_info_response_schema.json`に生データを保存）。
+
+- `GET /patent/v1/divisional_app_info/{出願番号}`、出願番号は `^[0-9]{10}$`（例：`2007035937`）。app_progressと同じ。
+- 返り得るHTTPステータス／statusCodeの組み合わせはapp_progressと同一：
+  HTTP 200→`100`/`107`/`203`/`208`/`999`、401→`210`、429→`303`、500→`999`、504→`302`/`999`。
+- `result`の構造（`statusCode`/`errorMessage`/`remainAccessCount`/`data`）も同一。
+- **1日のアクセス上限は60回**（app_progress/app_progress_simpleの800回より少ない。3.6節の表参照）。
+
+**`result.data` の項目**（app_progress／app_progress_simpleとは異なり、発明の名称・
+出願人・書類一覧等は含まない。分割出願群の情報のみに特化したAPI）：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号 |
+| `parentApplicationInformation` | 原出願情報：`parentApplicationNumber` 原出願番号、`filingDate` 出願日 |
+| `divisionalApplicationInformation[]` | 分割出願群情報：`applicationNumber`、`publicationNumber`、`ADPublicationNumber`、`nationalPublicationNumber`、`ADNationalPublicationNumber`、`registrationNumber`、`internationalApplicationNumber`、`internationalPublicationNumber`、`erasureIdentifier`、`expireDate`、`disappearanceDate`、`divisionalGeneration`（分割出願の世代） |
+
+`parentApplicationInformation`と`divisionalApplicationInformation[]`はapp_progressの同名項目と
+全く同じ構造（`codes.py`の共有モデルを再利用する）。
+
+**MCPツールの返却で行う加工**：
+- 日付（`parentApplicationInformation.filingDate`、`divisionalApplicationInformation[].expireDate`／
+  `disappearanceDate`）に`*_iso`を併記する。
+- app_progressの`summary`のような要約は付けない（発明の名称・書類一覧等の元情報が無く、
+  要約する対象がないため）。
+- `erasureIdentifier`のコード値の意味は、app_progressと同様に変換しない（未確定事項）。
+
+---
+
 ## 4. 番号の正規化・変換（`numbers.py`）
 
 API呼び出しの前に必ず通す。**この処理はAPIを呼ばないので、アクセス回数を消費しない。**

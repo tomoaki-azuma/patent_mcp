@@ -10,7 +10,13 @@ from pydantic import Field
 
 from ..client import JpoApiClient
 from ..quota import QuotaManager
-from ._common import AllowExtra, ApplicantAttorney, BibliographyInformation, fetch_progress
+from ._common import (
+    AllowExtra,
+    ApplicantAttorney,
+    BibliographyInformation,
+    enrich_progress_data,
+    fetch_progress,
+)
 
 API_NAME = "app_progress_simple"
 
@@ -52,6 +58,7 @@ async def fetch_patent_progress_simple(
         api_name=API_NAME,
         path_prefix="app_progress_simple",
         data_model=AppProgressSimpleData,
+        enrich=enrich_progress_data,
         application_number=application_number,
         force_refresh=force_refresh,
     )
