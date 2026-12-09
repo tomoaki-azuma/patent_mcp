@@ -395,6 +395,40 @@ Swagger定義は2026-12-09に、3.8〜3.10節と同じ方法で抽出した
 
 ---
 
+### 3.12 cite_doc_info（特許引用文献情報取得API）の定義
+
+Swagger定義は2026-12-09に、3.8〜3.11節と同じ方法で抽出した
+（`docs/openapi/cite_doc_info_response_schema.json`に生データを保存）。
+
+- `GET /patent/v1/cite_doc_info/{出願番号}`、出願番号は `^[0-9]{10}$`（例：`2020008423`）。app_progressと同じ。
+- 返り得るHTTPステータス／statusCodeの組み合わせはapp_progressと同一（111は無い）：
+  HTTP 200→`100`/`107`/`203`/`208`/`999`、401→`210`、429→`303`、500→`999`、504→`302`/`999`。
+- **1日のアクセス上限は100回**（3.6節参照）。
+
+**`result.data` の項目**：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号 |
+| `patentDoc[]` | 特許文献情報（引用された特許文献）：`draftDate` 起案日、`citationType` 種別（コード表07010）、`citationOrder` 引用順番、`documentNumber` 文献番号（コード表07020） |
+| `nonPatentDoc[]` | 非特許文献情報（引用された非特許文献）：`draftDate` 起案日、`citationType` 種別（コード表07010）、`citationOrder` 引用順番、`documentType` 文献分類（コード表07060）、`authorName` 著者/翻訳者名、`paperTitle` 論文名/タイトル、`publicationName` 刊行物名、`issueCountryCd` 発行国コード（コード表07070）、`publisher` 発行所／発行者、`issueDate` 発行／受入年月日、`issueDateType` 年月日フラグ（コード表07080）、`issueNumber` 版数／巻／号数、`citationPages` 引用頁 |
+
+**Swaggerスキーマの記述についての注記（解決済み。docs/DECISIONS.md 8章参照）**：
+`patentDoc`／`nonPatentDoc`はSwaggerスキーマ上は単一オブジェクト（配列ではない）として
+定義されていたが、これは誤り。2026-12-09の実API疎通確認（出願番号`JP2016182538`）で、
+実際には**配列**で返ってくることを確認した（他のAPIと同様の繰り返し項目として扱う）。
+
+**コード表が未入手の項目（未確定事項）**：`citationType`（コード表07010）、
+`documentType`（コード表07060）、`issueCountryCd`（コード表07070）、
+`issueDateType`（コード表07080）は、`codes.py`に該当するコード表を未だ持っていないため、
+`*_name`への変換は行わず元の値をそのまま返す。
+
+**MCPツールの返却で行う加工**：
+- `patentDoc.draftDate`／`nonPatentDoc.draftDate`／`nonPatentDoc.issueDate`に`*_iso`を併記する。
+- divisional_app_info等と同様、`summary`は付けない。
+
+---
+
 ## 4. 番号の正規化・変換（`numbers.py`）
 
 API呼び出しの前に必ず通す。**この処理はAPIを呼ばないので、アクセス回数を消費しない。**

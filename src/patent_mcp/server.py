@@ -17,6 +17,7 @@ from starlette.responses import JSONResponse
 from .apis import (
     app_progress_simple,
     case_number_reference,
+    cite_doc_info,
     divisional_app_info,
     patent_progress,
     priority_right_app_info,
@@ -276,6 +277,44 @@ async def get_case_number_reference(kind: str, case_number: str, force_refresh: 
 
 
 @mcp.tool
+async def get_cite_doc_info(application_number: str, force_refresh: bool = False) -> dict:
+    """
+    特許引用文献情報を、特許庁の特許情報取得API（特許引用文献情報 cite_doc_info）
+    から取得する。
+
+    `get_patent_progress` とは異なり、発明の名称・出願人・書類一覧などは含まない。
+    審査で引用された特許文献情報（`patentDoc`：起案日、種別、引用順番、文献番号）と
+    非特許文献情報（`nonPatentDoc`：起案日、種別、引用順番、文献分類、著者/翻訳者名、
+    論文名/タイトル、刊行物名、発行国コード、発行所／発行者、発行／受入年月日、
+    年月日フラグ、版数／巻／号数、引用頁）のみを返す。
+
+    Args:
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける）。
+        force_refresh: True のとき、キャッシュを使わず API を呼び出す。
+
+    Returns:
+        ok, found, application_number（正規化前後）, data, quota（残回数）,
+        source（api/cache）, warnings, message を含む dict。
+
+    Notes:
+        - 1日のアクセス上限：100回（`get_patent_progress` とは別カウントで、事務所全体で共有）。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_cite_doc_info: %s (force_refresh=%s)",
+        caller,
+        application_number,
+        force_refresh,
+    )
+    return await cite_doc_info.fetch_cite_doc_info(
+        client=_state["client"],
+        quota=_state["quota"],
+        application_number=application_number,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
 def normalize_patent_number(number: str, kind: str = "auto") -> dict:
     """
     特許の出願番号・公開番号などを、特許庁API用の形式に変換する（API回数は消費しない）。
@@ -323,6 +362,7 @@ async def get_api_quota_status() -> dict:
         divisional_app_info.API_NAME,
         priority_right_app_info.API_NAME,
         case_number_reference.API_NAME,
+        cite_doc_info.API_NAME,
     ]
     apis = {}
     for api_name in api_names:
