@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from .. import codes
 from ..client import JpoApiClient
 from ..quota import QuotaManager
-from ._common import AllowExtra, PriorityRightInformation, add_date_iso, fetch_progress
+from ._common import AllowExtra, PriorityRightInformation, add_code_name, add_date_iso, fetch_progress
 
 API_NAME = "priority_right_app_info"
 
@@ -23,14 +24,16 @@ class PriorityRightAppInfoData(AllowExtra):
 
 
 def enrich_priority_right_app_info_data(data: dict) -> dict:
-    """SPEC.md 3.10の加工：日付に`*_iso`を併記するのみ。
+    """SPEC.md 3.10の加工：日付に`*_iso`、コード値に`*_name`を併記する。
 
     divisional_app_infoと同様、要約する対象がないため`summary`は付けない。
-    `nationalPriorityLawCd`は意味が未確定のため変換しない（docs/DECISIONS.md参照）。
+    `nationalPriorityLawCd`（コード表01290）はユーザー提供のマスタコード表PDFで
+    入手済み（2026-12-09、docs/DECISIONS.md参照）。
     """
     for priority in data.get("priorityRightInformation", []):
         add_date_iso(priority, "parisPriorityDate")
         add_date_iso(priority, "nationalPriorityDate")
+        add_code_name(priority, "nationalPriorityLawCd", codes.NATIONAL_PRIORITY_LAW_CD)
 
     return data
 

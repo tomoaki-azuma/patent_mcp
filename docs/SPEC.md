@@ -245,10 +245,18 @@ patent_mcp/
 
 **MCPツールの返却で行う加工**（元の値は必ず残す）
 - 日付 `YYYYMMDD` に `*_iso`（`YYYY-MM-DD`）を併記する。
-- `applicantAttorneyClass`、`numberType`、`irirFlg`、`availabilityFlag`、`documentSeparator` に `*_name`（コード名称）を併記する。
+- `applicantAttorneyClass`、`numberType`、`irirFlg`、`availabilityFlag`、`documentSeparator`、
+  `documentCode`、`erasureIdentifier`、`nationalPriorityLawCd`（`priorityRightInformation[]`内）に
+  `*_name`（コード名称）を併記する。
 - `documentList` は `legalDate` の昇順で並べ、経過の時系列として読みやすくする。
 - 要約フィールド `summary` を付ける：発明の名称、出願人、出願日、公開番号、登録番号・登録日、最新の書類名とその日付、権利の状態（`erasureIdentifier`／`disappearanceDate`／`expireDate` から判断できる範囲で）。
-- `erasureIdentifier` と `nationalPriorityLawCd` のコード値の意味は、出願マスタのコード表で確認できるまで変換しない（未確定事項）。
+- `erasureIdentifier`（コード表05310）・`nationalPriorityLawCd`（コード表01290）のコード値の
+  意味は、ユーザー提供のマスタコード表PDFで入手・実装済み（2026-12-09、
+  `docs/DECISIONS.md` 15章参照）。`codes.ERASURE_IDENTIFIER`／`codes.NATIONAL_PRIORITY_LAW_CD`。
+- `documentCode`（中間書類コード。コード表C0840／C0860、約1,357件）も同じくユーザー提供の
+  マスタコード表PDFから入手・実装済み（2026-12-09、`docs/DECISIONS.md` 16章参照）。
+  件数が多いため`codes.py`の辞書ではなく`document_codes.py`（SQLite参照、
+  `data/document_codes.sqlite`）で保持する。
 
 ---
 
@@ -843,9 +851,10 @@ QUOTA_WARN_RATIO=0.1
 | # | 事項 | 確認先 |
 |---|---|---|
 | 1 | トークンの有効期限、refresh の手順 | アクセス方法.pdf |
-| 2 | `erasureIdentifier`（抹消識別）、`nationalPriorityLawCd`（四法コード）などのコード値の意味 | 特許情報標準データ仕様書の出願マスタコード表 |
+| 2 | ~~`erasureIdentifier`（抹消識別）、`nationalPriorityLawCd`（四法コード）などのコード値の意味~~ | 解決済み。`docs/登録マスタコード表.pdf`（コード表05310）・`docs/出願マスタコード表.pdf`（コード表01290）、`docs/DECISIONS.md` 15章参照 |
 | 3 | 旧形式の国際出願番号・国際公開番号が API で通るか | 1-14 実装時の疎通確認 |
 | 4 | 残回数がリセットされる時刻（JST 0時の想定） | 利用の手引き（第2.0版）、または実際の挙動 |
+| 8 | ~~`documentCode`（中間書類コード）のコード表~~ | 解決済み。`docs/第Ⅲ章コード表(C0010-C1570).pdf`（コードINDEX C0840／C0860）、`docs/DECISIONS.md` 16章参照 |
 
 （解決済み：app_progress の項目定義、レスポンス形式＝JSON、HTTPステータスとAPIステータスの対応、番号参照API・PCT国内移行APIの番号書式。いずれも Swagger 定義から確認した）
 
