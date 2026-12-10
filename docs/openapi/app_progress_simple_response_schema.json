@@ -1,0 +1,216 @@
+{
+  "type": "object",
+  "properties": {
+    "result": {
+      "type": "object",
+      "description": "取得結果",
+      "properties": {
+        "statusCode": {
+          "type": "string",
+          "description": "ステータスコード",
+          "pattern": "^[0-9]{3}$"
+        },
+        "errorMessage": {
+          "type": "string",
+          "description": "エラーメッセージ"
+        },
+        "remainAccessCount": {
+          "type": "string",
+          "description": "残アクセス数"
+        },
+        "data": {
+          "type": "object",
+          "description": "詳細情報データ",
+          "properties": {
+            "applicationNumber": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$",
+              "description": "出願番号"
+            },
+            "inventionTitle": {
+              "type": "string",
+              "description": "発明の名称",
+              "maxLength": 1000
+            },
+            "applicantAttorney": {
+              "type": "array",
+              "description": "申請人（出願人・代理人）",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "applicantAttorneyCd": {
+                    "type": "string",
+                    "pattern": "^[0-9]{9}$",
+                    "description": "申請人コード"
+                  },
+                  "repeatNumber": {
+                    "type": "string",
+                    "description": "繰返番号"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "申請人氏名・名称",
+                    "maxLength": 1000
+                  },
+                  "applicantAttorneyClass": {
+                    "type": "string",
+                    "description": "出願人・代理人識別",
+                    "pattern": "^[0-9]{1}$"
+                  }
+                }
+              }
+            },
+            "filingDate": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "description": "出願日"
+            },
+            "publicationNumber": {
+              "type": "string",
+              "pattern": "^[0-9]{9}$",
+              "description": "公開番号"
+            },
+            "ADPublicationNumber": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$",
+              "description": "公開番号（西暦変換）"
+            },
+            "nationalPublicationNumber": {
+              "type": "string",
+              "pattern": "^[0-9]{9}$",
+              "description": "公表番号"
+            },
+            "ADNationalPublicationNumber": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$",
+              "description": "公表番号（西暦変換）"
+            },
+            "publicationDate": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "description": "公開日"
+            },
+            "registrationNumber": {
+              "type": "string",
+              "pattern": "^[0-9]{7}$",
+              "description": "登録番号"
+            },
+            "registrationDate": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "description": "登録日"
+            },
+            "internationalApplicationNumber": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}[0-9]{10}$",
+              "description": "国際出願番号"
+            },
+            "internationalPublicationNumber": {
+              "type": "string",
+              "pattern": "^WO[0-9]{10}$",
+              "description": "国際公開番号"
+            },
+            "internationalPublicationDate": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "description": "国際公開日"
+            },
+            "erasureIdentifier": {
+              "type": "string",
+              "pattern": "^[0-9]{2}$",
+              "description": "抹消識別"
+            },
+            "expireDate": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "description": "存続期間満了年月日"
+            },
+            "disappearanceDate": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "description": "本権利消滅日"
+            },
+            "bibliographyInformation": {
+              "type": "array",
+              "description": "書類一覧（書誌）",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "numberType": {
+                    "type": "string",
+                    "maxLength": 2,
+                    "description": "番号種別"
+                  },
+                  "number": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "description": "番号"
+                  },
+                  "documentList": {
+                    "type": "array",
+                    "description": "書類一覧",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "legalDate": {
+                          "type": "string",
+                          "pattern": "^[0-9]{8}$",
+                          "description": "受付日・発送日・作成日"
+                        },
+                        "irirFlg": {
+                          "type": "string",
+                          "pattern": "^[0-9]{1}$",
+                          "description": "IB書類フラグ"
+                        },
+                        "availabilityFlag": {
+                          "type": "string",
+                          "pattern": "^[0-9]{1}$",
+                          "description": "書類実体有無"
+                        },
+                        "documentCode": {
+                          "type": "string",
+                          "pattern": "^[0-9]{7}$",
+                          "description": "中間書類コード"
+                        },
+                        "documentDescription": {
+                          "type": "string",
+                          "maxLength": 40,
+                          "description": "書類名"
+                        },
+                        "documentNumber": {
+                          "type": "string",
+                          "pattern": "^[0-9]{11}$",
+                          "description": "書類番号"
+                        },
+                        "versionNumber": {
+                          "type": "string",
+                          "maxLength": 4,
+                          "description": "バージョン番号"
+                        },
+                        "documentSeparator": {
+                          "type": "string",
+                          "pattern": "^[0-9]{1}$",
+                          "description": "書類識別"
+                        },
+                        "numberOfPages": {
+                          "type": "string",
+                          "maxLength": 5,
+                          "description": "ページ数"
+                        },
+                        "sizeOfDocument": {
+                          "type": "string",
+                          "maxLength": 6,
+                          "description": "ドキュメントサイズ"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

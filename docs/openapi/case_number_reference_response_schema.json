@@ -1,0 +1,89 @@
+{
+  "parameters": [
+    {
+      "schema": {
+        "type": "string",
+        "pattern": "^(application|publication|registration)$",
+        "example": "application"
+      },
+      "name": "種別",
+      "in": "path",
+      "description": "application or publication or registrationを指定\n",
+      "required": true
+    },
+    {
+      "schema": {
+        "type": "string",
+        "example": "2020008423"
+      },
+      "name": "案件番号",
+      "in": "path",
+      "required": true,
+      "description": "出願番号 or 公開・公表番号 or 登録番号を指定\n\n出願番号：10文字固定長（西暦4桁＋0埋め特許出願番号）\n\n公開・公表番号：10文字固定長（西暦4桁＋0埋め特許公開・公表番号）\n\n登録番号：7文字固定長（コード表01680を参照）\n"
+    }
+  ],
+  "summary": "特許番号参照API",
+  "responseKeys": [
+    "200",
+    "401",
+    "429",
+    "500",
+    "504"
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "result": {
+        "type": "object",
+        "description": "取得結果",
+        "properties": {
+          "statusCode": {
+            "type": "string",
+            "description": "ステータスコード",
+            "pattern": "^[0-9]{3}$"
+          },
+          "errorMessage": {
+            "type": "string",
+            "description": "エラーメッセージ"
+          },
+          "remainAccessCount": {
+            "type": "string",
+            "description": "残アクセス数"
+          },
+          "data": {
+            "type": "object",
+            "description": "詳細情報データ",
+            "properties": {
+              "applicationNumber": {
+                "type": "string",
+                "pattern": "^[0-9]{10}$",
+                "description": "出願番号"
+              },
+              "publicationNumber": {
+                "type": "string",
+                "pattern": "^[0-9]{10}$",
+                "description": "公開番号（西暦）"
+              },
+              "nationalPublicationNumber": {
+                "type": "string",
+                "pattern": "^[0-9]{10}$",
+                "description": "公表番号（西暦）"
+              },
+              "registrationNumber": {
+                "type": "string",
+                "pattern": "^[0-9]{7}$",
+                "description": "登録番号"
+              },
+              "internationalPublicationNumber": {
+                "type": "string",
+                "pattern": "^WO[0-9]{10}$",
+                "description": "国際公開番号"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "description200": "HTTPステータスコードが200の場合に設定するAPIのステータスコードを以下に記載する。\n\n文字エンコードはUTF8。\n\njson形式で以下を返却。\n\n* 処理結果に応じたステータスコード\n\n* エラーが発生した場合のエラーメッセージ\n\n* 残アクセス回数\n\n* 詳細情報データ  (取得した経過情報を格納したオブジェクト)\n\n※正常終了以外で結果が返却された場合、詳細情報データには空オブジェクトが設定される。\n\nステータスコード・エラーメッセージ、結果返却時の詳細は以下\n\n-------------------------------------------------------------------------------------\n\n◆100：正常終了\n\n正常に情報を取得できた場合に返却される\n\n※返却する詳細情報データについて。\n\n* 値がないパラメーターは空文字が設定される。\n* 繰り返しがある想定のパラメーターに値がない場合は空配列が設定される\n\n\n◆107：該当データなし\n\nリクエストされたパラメーターに紐付く情報がない場合に発生する。\n\n\n◆111：提供対象外の案件番号\n\nリクエストされたパラメーターに紐付く案件が平成、令和の公開・公表番号でない場合に発生する。\n\n\n◆203：アクセス上限超過\n\n1日のアクセス数が上限値を超えているため、アクセスを制限している。\n\n\n◆204：パラメーター不正\n\nアクセス先のAPIのパスパラメーター、リクエストパラメーターに問題がある場合に発生する。\n\n\n◆208：パラメーター値入力不可文字\n\nパラメーターの値に、「タブ文字、半角カンマ、半角コロン、半角パイプライン」の文字が入力された場合に発生する。\n\n\n◆999：想定外のエラー\n\nサーバーは正常に稼働しているが、何らかの理由でデータが取得できなかった。\n\n-------------------------------------------------------------------------------------\n\nSchemaのpatternに設定されている文字は正規表現の文字列を定義\n\n例：^[[0-9]]{10}$ ⇒ 0～9の数字を10桁"
+}

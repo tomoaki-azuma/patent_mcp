@@ -245,10 +245,257 @@ patent_mcp/
 
 **MCPツールの返却で行う加工**（元の値は必ず残す）
 - 日付 `YYYYMMDD` に `*_iso`（`YYYY-MM-DD`）を併記する。
-- `applicantAttorneyClass`、`numberType`、`irirFlg`、`availabilityFlag`、`documentSeparator` に `*_name`（コード名称）を併記する。
+- `applicantAttorneyClass`、`numberType`、`irirFlg`、`availabilityFlag`、`documentSeparator`、
+  `documentCode`、`erasureIdentifier`、`nationalPriorityLawCd`（`priorityRightInformation[]`内）に
+  `*_name`（コード名称）を併記する。
 - `documentList` は `legalDate` の昇順で並べ、経過の時系列として読みやすくする。
 - 要約フィールド `summary` を付ける：発明の名称、出願人、出願日、公開番号、登録番号・登録日、最新の書類名とその日付、権利の状態（`erasureIdentifier`／`disappearanceDate`／`expireDate` から判断できる範囲で）。
-- `erasureIdentifier` と `nationalPriorityLawCd` のコード値の意味は、出願マスタのコード表で確認できるまで変換しない（未確定事項）。
+- `erasureIdentifier`（コード表05310）・`nationalPriorityLawCd`（コード表01290）のコード値の
+  意味は、ユーザー提供のマスタコード表PDFで入手・実装済み（2026-12-09、
+  `docs/DECISIONS.md` 15章参照）。`codes.ERASURE_IDENTIFIER`／`codes.NATIONAL_PRIORITY_LAW_CD`。
+- `documentCode`（中間書類コード。コード表C0840／C0860、約1,357件）も同じくユーザー提供の
+  マスタコード表PDFから入手・実装済み（2026-12-09、`docs/DECISIONS.md` 16章参照）。
+  件数が多いため`codes.py`の辞書ではなく`document_codes.py`（SQLite参照、
+  `data/document_codes.sqlite`）で保持する。
+
+---
+
+### 3.8 app_progress_simple（シンプル版特許経過情報取得API）の定義
+
+Phase 2 の最初に実装するAPI。定義は2026-12-09に、ブラウザでSwagger UI
+（`https://ip-data.jpo.go.jp/api_guide/api_reference.html`）を開き、
+`window.ui.specSelectors.specJson().toJS()` で抽出して確認した（`docs/openapi/app_progress_simple_response_schema.json`
+に生データを保存）。
+
+- `GET /patent/v1/app_progress_simple/{出願番号}`、出願番号は `^[0-9]{10}$`（例：`2020008423`）。app_progressと同じ。
+- 返り得るHTTPステータス／statusCodeの組み合わせはapp_progressと同一：
+  HTTP 200→`100`/`107`/`203`/`208`/`999`、401→`210`、429→`303`、500→`999`、504→`302`/`999`（3.5.1節の対応表がそのまま当てはまる）。
+- `result`の構造（`statusCode`/`errorMessage`/`remainAccessCount`/`data`）もapp_progressと同一。
+
+**`result.data` の項目**：app_progressの項目から次の3つを除いたもの。それ以外のキー
+（`applicationNumber`、`inventionTitle`、`applicantAttorney[]`、`filingDate`、
+`publicationNumber`系、`registrationNumber`/`registrationDate`、`internationalApplicationNumber`系、
+`erasureIdentifier`、`expireDate`、`disappearanceDate`、`bibliographyInformation[]`
+とその中の`documentList[]`）はapp_progressと同じ項目・意味。
+
+- **含まれない**：`priorityRightInformation[]`（優先権基礎情報）
+- **含まれない**：`parentApplicationInformation`（原出願情報）
+- **含まれない**：`divisionalApplicationInformation[]`（分割出願群情報）
+
+**MCPツールの返却で行う加工**：3.7と同じ方針（`*_iso`/`*_name`併記、`documentList`を
+`legalDate`昇順に並べる、`summary`を付ける）。`summary`は優先権・原出願・分割出願の情報を
+含まないため、その3項目を参照しない。
+
+**Swaggerスキーマの記述についての注記（解決済み。docs/DECISIONS.md 6章参照）**：
+このAPIのSwaggerスキーマでは`documentSeparator`のpatternが`^[0-9]{1}$`（数字1桁）、
+`documentCode`のpatternが`^[0-9]{7}$`（数字7桁）と定義されているが、これは誤り。
+2026-12-09の実API疎通確認（出願番号`JP2016182538`）で、`documentSeparator`は
+app_progressと同じ英字（`S`/`Z`/`M`/`L`/`Y`/`K`/`C`等）、`documentCode`も同じ英数字混在
+（`A63`/`A131`等）であることを確認した。実装は**app_progressと同じコード表
+（`codes.py`のDOCUMENT_SEPARATOR）をそのまま適用する**。
+
+---
+
+### 3.9 divisional_app_info（特許分割出願情報取得API）の定義
+
+Swagger定義は2026-12-09に、3.8節と同じ方法（Chromeブラウザで`window.ui.specSelectors.specJson().toJS()`
+を実行）で抽出した（`docs/openapi/divisional_app_info_response_schema.json`に生データを保存）。
+
+- `GET /patent/v1/divisional_app_info/{出願番号}`、出願番号は `^[0-9]{10}$`（例：`2007035937`）。app_progressと同じ。
+- 返り得るHTTPステータス／statusCodeの組み合わせはapp_progressと同一：
+  HTTP 200→`100`/`107`/`203`/`208`/`999`、401→`210`、429→`303`、500→`999`、504→`302`/`999`。
+- `result`の構造（`statusCode`/`errorMessage`/`remainAccessCount`/`data`）も同一。
+- **1日のアクセス上限は60回**（app_progress/app_progress_simpleの800回より少ない。3.6節の表参照）。
+
+**`result.data` の項目**（app_progress／app_progress_simpleとは異なり、発明の名称・
+出願人・書類一覧等は含まない。分割出願群の情報のみに特化したAPI）：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号 |
+| `parentApplicationInformation` | 原出願情報：`parentApplicationNumber` 原出願番号、`filingDate` 出願日 |
+| `divisionalApplicationInformation[]` | 分割出願群情報：`applicationNumber`、`publicationNumber`、`ADPublicationNumber`、`nationalPublicationNumber`、`ADNationalPublicationNumber`、`registrationNumber`、`internationalApplicationNumber`、`internationalPublicationNumber`、`erasureIdentifier`、`expireDate`、`disappearanceDate`、`divisionalGeneration`（分割出願の世代） |
+
+`parentApplicationInformation`と`divisionalApplicationInformation[]`はapp_progressの同名項目と
+全く同じ構造（`codes.py`の共有モデルを再利用する）。
+
+**MCPツールの返却で行う加工**：
+- 日付（`parentApplicationInformation.filingDate`、`divisionalApplicationInformation[].expireDate`／
+  `disappearanceDate`）に`*_iso`を併記する。
+- app_progressの`summary`のような要約は付けない（発明の名称・書類一覧等の元情報が無く、
+  要約する対象がないため）。
+- `erasureIdentifier`のコード値の意味は、app_progressと同様に変換しない（未確定事項）。
+
+---
+
+### 3.10 priority_right_app_info（特許優先基礎出願情報取得API）の定義
+
+Swagger定義は2026-12-09に、3.8・3.9節と同じ方法で抽出した
+（`docs/openapi/priority_right_app_info_response_schema.json`に生データを保存）。
+
+- `GET /patent/v1/priority_right_app_info/{出願番号}`、出願番号は `^[0-9]{10}$`（例：`2020008423`）。app_progressと同じ。
+- 返り得るHTTPステータス／statusCodeの組み合わせはapp_progressと同一：
+  HTTP 200→`100`/`107`/`203`/`208`/`999`、401→`210`、429→`303`、500→`999`、504→`302`/`999`。
+- `result`の構造も同一。**1日のアクセス上限は60回**（divisional_app_infoと同じ。3.6節参照）。
+
+**`result.data` の項目**（divisional_app_infoと同様、発明の名称・出願人・書類一覧等は
+含まない。優先権基礎情報のみに特化したAPI）：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号 |
+| `priorityRightInformation[]` | 優先権基礎情報：`parisPriorityApplicationNumber`／`parisPriorityDate`／`parisPriorityCountryCd`（パリ優先の出願番号・主張日・国コード）、`nationalPriorityLawCd` 国内優先権四法コード、`nationalPriorityApplicationNumber`、`nationalPriorityInternationalApplicationNumber`、`nationalPriorityDate` |
+
+`priorityRightInformation[]`はapp_progressの同名項目と全く同じ構造
+（`_common.py`の共有モデルを再利用する）。
+
+**MCPツールの返却で行う加工**：
+- `parisPriorityDate`／`nationalPriorityDate`に`*_iso`を併記する。
+- divisional_app_infoと同様、`summary`は付けない。
+- `nationalPriorityLawCd`のコード値の意味は、app_progressと同様に変換しない（未確定事項）。
+
+---
+
+### 3.11 case_number_reference（特許番号参照API）の定義
+
+Swagger定義は2026-12-09に、3.8〜3.10節と同じ方法で抽出した
+（`docs/openapi/case_number_reference_response_schema.json`に生データを保存）。
+
+これまでのAPI（出願番号1件を引数に取る）とは異なり、**「種別」と「案件番号」の
+2つのパスパラメータ**を取る。出願番号・公開/公表番号・登録番号のいずれか1つを指定すると、
+同じ案件の他の番号種別（出願番号／公開番号／公表番号／登録番号／国際公開番号）を
+相互参照できる「番号の変換・参照」API。
+
+- `GET /patent/v1/case_number_reference/{種別}/{案件番号}`
+  - `種別`：`application`（出願番号）／`publication`（公開・公表番号）／`registration`（登録番号）のいずれか
+  - `案件番号`：種別に応じた形式
+    - `application`：出願番号10桁（西暦4桁＋0埋め6桁）
+    - `publication`：公開番号・公表番号10桁（西暦4桁＋0埋め6桁）
+    - `registration`：登録番号7桁（コード表01680）
+- 返り得るstatusCode：100 正常／107 該当データなし／**111 提供対象外**（公開・公表番号が
+  平成・令和以外の場合）／203 アクセス上限超過／204 パラメーター不正／208 入力不可文字／
+  210 トークン無効／302 タイムアウト／303 アクセス集中／999 想定外エラー。
+  HTTPステータスとの対応は3.5.1節の表と同一（200/401/429/500/504）。
+- **1日のアクセス上限は100回**（3.6節参照）。
+
+**`result.data` の項目**（他の番号種別との相互参照。配列ではなく単一オブジェクト）：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号 |
+| `publicationNumber` | 公開番号（西暦変換済み10桁） |
+| `nationalPublicationNumber` | 公表番号（西暦変換済み10桁） |
+| `registrationNumber` | 登録番号 |
+| `internationalPublicationNumber` | 国際公開番号 |
+
+**実装上の注意**：
+- 出願番号1件のみを引数に取る他のAPI（app_progress等）とURL形状が異なるため、
+  `apis/_common.py`の`fetch_progress`（出願番号専用）は使わず、`apis/case_number_reference.py`
+  に専用の取得フロー（正規化→キャッシュ→上限チェック→API呼び出し）を実装する。
+  キャッシュキーは`種別:正規化後の番号`とする（同じ番号文字列でも種別が異なれば別案件の
+  可能性があるため）。
+- `種別`に応じた番号正規化は、`numbers.py`の`normalize_application_number`
+  （`application`）／`normalize_publication_number`（`publication`）／
+  `normalize_registration_number`（`registration`）を使う。これに合わせて、
+  `normalize_patent_number`MCPツールのkindにも`"registration"`を追加した
+  （7.2節のdocstringも更新）。
+- **MCPツールの返却で行う加工**：日付項目が無いため`*_iso`併記は不要。`summary`も付けない。
+
+---
+
+### 3.12 cite_doc_info（特許引用文献情報取得API）の定義
+
+Swagger定義は2026-12-09に、3.8〜3.11節と同じ方法で抽出した
+（`docs/openapi/cite_doc_info_response_schema.json`に生データを保存）。
+
+- `GET /patent/v1/cite_doc_info/{出願番号}`、出願番号は `^[0-9]{10}$`（例：`2020008423`）。app_progressと同じ。
+- 返り得るHTTPステータス／statusCodeの組み合わせはapp_progressと同一（111は無い）：
+  HTTP 200→`100`/`107`/`203`/`208`/`999`、401→`210`、429→`303`、500→`999`、504→`302`/`999`。
+- **1日のアクセス上限は100回**（3.6節参照）。
+
+**`result.data` の項目**：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号 |
+| `patentDoc[]` | 特許文献情報（引用された特許文献）：`draftDate` 起案日、`citationType` 種別（コード表07010）、`citationOrder` 引用順番、`documentNumber` 文献番号（コード表07020） |
+| `nonPatentDoc[]` | 非特許文献情報（引用された非特許文献）：`draftDate` 起案日、`citationType` 種別（コード表07010）、`citationOrder` 引用順番、`documentType` 文献分類（コード表07060）、`authorName` 著者/翻訳者名、`paperTitle` 論文名/タイトル、`publicationName` 刊行物名、`issueCountryCd` 発行国コード（コード表07070）、`publisher` 発行所／発行者、`issueDate` 発行／受入年月日、`issueDateType` 年月日フラグ（コード表07080）、`issueNumber` 版数／巻／号数、`citationPages` 引用頁 |
+
+**Swaggerスキーマの記述についての注記（解決済み。docs/DECISIONS.md 8章参照）**：
+`patentDoc`／`nonPatentDoc`はSwaggerスキーマ上は単一オブジェクト（配列ではない）として
+定義されていたが、これは誤り。2026-12-09の実API疎通確認（出願番号`JP2016182538`）で、
+実際には**配列**で返ってくることを確認した（他のAPIと同様の繰り返し項目として扱う）。
+
+**コード表が未入手の項目（未確定事項）**：`citationType`（コード表07010）、
+`documentType`（コード表07060）、`issueCountryCd`（コード表07070）、
+`issueDateType`（コード表07080）は、`codes.py`に該当するコード表を未だ持っていないため、
+`*_name`への変換は行わず元の値をそのまま返す。
+
+**MCPツールの返却で行う加工**：
+- `patentDoc.draftDate`／`nonPatentDoc.draftDate`／`nonPatentDoc.issueDate`に`*_iso`を併記する。
+- divisional_app_info等と同様、`summary`は付けない。
+
+---
+
+### 3.13 jpp_fixed_address（特許J-PlatPat固定アドレス取得API）の定義
+
+Swagger定義は2026-12-09に、3.8〜3.12節と同じ方法で抽出した
+（`docs/openapi/jpp_fixed_address_response_schema.json`に生データを保存）。
+
+これまでのAPIの中で最も単純な構造で、出願番号から J-PlatPat（特許情報プラットフォーム）
+上の該当案件ページの固定URLを1つ返すだけ。日付・コード値を含まない。
+
+- `GET /patent/v1/jpp_fixed_address/{出願番号}`、出願番号は `^[0-9]{10}$`。app_progressと同じ。
+- 返り得るHTTPステータス／statusCodeの組み合わせはapp_progressと同一（111は無い）：
+  HTTP 200→`100`/`107`/`203`/`208`/`999`、401→`210`、429→`303`、500→`999`、504→`302`/`999`。
+- **1日のアクセス上限は400回**（3.6節参照）。
+
+**`result.data` の項目**：
+
+| キー | 内容 |
+|---|---|
+| `URL` | J-PlatPat固定アドレス |
+
+**MCPツールの返却で行う加工**：日付・コード値が無いため、加工は不要（元の値をそのまま返す）。
+`summary`も付けない。
+
+---
+
+### 3.14 pct_national_phase_application_number（特許PCT出願の日本国内移行後の出願番号取得API）の定義
+
+Swagger定義は2026-12-09に、3.8〜3.13節と同じ方法で抽出した
+（`docs/openapi/pct_national_phase_application_number_response_schema.json`に生データを保存）。
+
+case_number_referenceと同様、**「種別」と「案件番号」の2つのパスパラメータ**を取る。
+国際出願番号または国際公開番号を指定すると、PCT出願が日本国内移行した後の
+（国内の）出願番号を取得できる。
+
+- `GET /patent/v1/pct_national_phase_application_number/{種別}/{案件番号}`
+  - `種別`：`international_application`（国際出願番号）／`international_publication`（国際公開番号）のいずれか
+  - `案件番号`：種別に応じた形式
+    - `international_application`：国コード2文字＋西暦4桁＋0埋め6桁（例：`JP2019011858`）
+    - `international_publication`：`WO`＋西暦4桁＋0埋め6桁
+- 返り得るstatusCode：100 正常／107 該当データなし／203 アクセス上限超過／204 パラメーター不正／
+  208 入力不可文字／210 トークン無効／302 タイムアウト／303 アクセス集中／999 想定外エラー
+  （111は無い）。HTTPステータスとの対応は3.5.1節の表と同一（200/401/429/500/504）。
+- **1日のアクセス上限は400回**（3.6節参照）。
+
+**`result.data` の項目**（単一フィールドのみ）：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber` | 出願番号（日本国内移行後、10桁） |
+
+**実装上の注意**：
+- case_number_referenceと同じ理由（URL形状が種別＋案件番号の2パラメータ）で、
+  `apis/_common.py`の`fetch_progress`は使わず、`apis/pct_national_phase_application_number.py`
+  に専用の取得フローを実装する。キャッシュキーは`種別:正規化後の番号`とする。
+- `種別`に応じた番号正規化は、`numbers.py`の`normalize_international_application_number`
+  （`international_application`）／`normalize_international_publication_number`
+  （`international_publication`）を使う（いずれもPhase 1の4.4節で関数のみ実装済み。
+  このAPIが初めての実使用先になる）。
+- **MCPツールの返却で行う加工**：単一フィールドのみで日付・コード値が無いため不要。
+  `summary`も付けない。
 
 ---
 
@@ -376,6 +623,69 @@ class NormalizedNumber:
 
 ## 7. MCP ツール仕様（Phase 1）
 
+**Phase 2での追加方針（J-PlatPat案内）**：出願番号を指定する系のツール
+（`get_patent_progress`／`get_patent_progress_simple`／`get_divisional_app_info`／
+`get_priority_right_app_info`／`get_cite_doc_info`／`get_case_number_reference`／
+`get_pct_national_phase_application_number`）が正常に情報を取得した場合、各ツール
+自身の返却値`message`の末尾に、出願番号から**ローカルで組み立てたJ-PlatPat固定URL**
+を含む一文を付ける：
+
+```
+🔗 詳細はJ-PlatPatで確認できます：https://www.j-platpat.inpit.go.jp/c1801/PU/JP-{出願年}-{出願番号6桁}/10/ja
+```
+
+さらに、**トップレベルの`jplatpat_url`キー**（成功時はURL文字列、それ以外は`None`）を
+全ツールの返却値に常に持たせる。`message`の自然文はLLMが読み飛ばす・要約で落とす
+リスクがあるため（実際にユーザー環境で発生した）、構造化データとして確実に拾える
+場所を用意する狙い。
+
+（`apis/_common.py`の`build_jplatpat_url`／`jplatpat_hint`／`_build_success_payload`
+（`fetch_progress`経由）／`build_reference_success_payload`（`case_number_reference`・
+`pct_national_phase_application_number`の専用取得フロー用）。`fetch_progress`の
+`suggest_jpp_fixed_address`引数は`message`内の案内文のみを制御し（`get_jpp_fixed_address`
+自身には付けない）、`jplatpat_url`キー自体はsuggestの値に関わらず常に含める。
+出願番号の形式に合わずURLを組み立てられない場合、`message`はフォールバックの定型文
+（`JPP_FIXED_ADDRESS_HINT`）、`jplatpat_url`は`None`になる）。
+
+**経緯**：当初はFastMCPサーバーの`instructions`に案内指示を記載したが反映されず、
+次に各ツールの`message`に固定の案内文（「jplatpatを確認して、とお尋ねください」）を
+付けて`get_jpp_fixed_address`の呼び出しを促す方式にした。その後、J-PlatPatの
+「固定アドレス」機能が返すURLには出願番号から機械的に導出できる規則があることを
+ブラウザで実機検証して確認した（`docs/DECISIONS.md`参照）ため、
+`get_jpp_fixed_address`（特許庁APIを1回消費する）を呼ばずに**ローカルでURLを
+組み立てる**方式に変更した。これはJPOの非公式なURL形状への依存であり仕様変更で
+壊れる可能性があるため、`get_jpp_fixed_address`自体は撤去せず残し、ローカル生成が
+失敗した場合や挙動確認が必要な場合のフォールバック手段として維持する。
+その後、実運用で「`message`末尾にURLが入らないことがある」との報告があり、
+2つの原因が判明した：(1) `case_number_reference`・`pct_national_phase_application_number`
+が独自のキャッシュ機構を持ち、ロジック変更前にキャッシュされた古い`message`を
+返し続けていた（`fetch_progress`側は既に生データキャッシュ方式に直してあったが、
+この2APIには波及していなかった）、(2) `message`という自然文に情報を載せる方式は、
+呼び出し側のLLMがそれを読み飛ばして要約してしまうリスクがある。(1)は
+`case_number_reference`・`pct_national_phase_application_number`のキャッシュも
+`fetch_progress`と同様の生データキャッシュ方式に直し、(2)はトップレベルの
+`jplatpat_url`キーを新設することで対応した。
+個々のツールのレスポンス形式（`message`フィールドの内容、`jplatpat_url`キーの追加）は
+変わるが、`data`の構造は変更しない。
+
+**Phase 2での追加方針（公開番号の自動変換）**：`fetch_progress`を使う出願番号指定系
+ツール（`get_patent_progress`／`get_patent_progress_simple`／`get_divisional_app_info`／
+`get_priority_right_app_info`／`get_cite_doc_info`／`get_jpp_fixed_address`）は、
+引数`application_number`が出願番号として解釈できない場合、公開番号・公表番号・
+再公表番号として解釈できないか試す。解釈できれば`case_number_reference`
+（kind="publication"）を内部で呼んで出願番号に変換してから、本来のAPIを呼ぶ。
+
+- 出願番号を直接渡した場合は従来通りAPIアクセス1回のまま。公開番号を渡した場合のみ、
+  変換のための`case_number_reference`呼び出し（1回）が追加される（計2回。ただし結果は
+  それぞれキャッシュされるため、同じ番号への再問い合わせでは消費しない）。
+- 変換した場合は`warnings`に「公開番号として解釈し、出願番号◯◯に変換して照会しました。」
+  を追加し、`input.original`にはユーザーが入力した公開番号の文字列をそのまま残す。
+- `get_case_number_reference`・`get_pct_national_phase_application_number`は元々
+  出願番号・公開番号・登録番号等を明示的な`kind`付きで受け取る設計のため、この自動変換の
+  対象外（変更なし）。
+- 実装：`apis/_common.py`の`_resolve_application_number`。循環import回避のため
+  `case_number_reference.fetch_case_number_reference`を関数内で遅延importする。
+
 ### 7.1 `get_patent_progress`（特許経過情報取得）
 
 ```python
@@ -419,7 +729,7 @@ def normalize_patent_number(number: str, kind: str = "auto") -> dict:
     特許の出願番号・公開番号などを、特許庁API用の形式に変換する（API回数は消費しない）。
     和暦（昭和・平成・令和）は西暦に変換する。
     kind: "application" | "publication" | "international_application" |
-          "international_publication" | "auto"
+          "international_publication" | "registration" | "auto"
     """
 ```
 
@@ -534,9 +844,10 @@ QUOTA_WARN_RATIO=0.1
 | # | 事項 | 確認先 |
 |---|---|---|
 | 1 | トークンの有効期限、refresh の手順 | アクセス方法.pdf |
-| 2 | `erasureIdentifier`（抹消識別）、`nationalPriorityLawCd`（四法コード）などのコード値の意味 | 特許情報標準データ仕様書の出願マスタコード表 |
+| 2 | ~~`erasureIdentifier`（抹消識別）、`nationalPriorityLawCd`（四法コード）などのコード値の意味~~ | 解決済み。`docs/登録マスタコード表.pdf`（コード表05310）・`docs/出願マスタコード表.pdf`（コード表01290）、`docs/DECISIONS.md` 15章参照 |
 | 3 | 旧形式の国際出願番号・国際公開番号が API で通るか | 1-14 実装時の疎通確認 |
 | 4 | 残回数がリセットされる時刻（JST 0時の想定） | 利用の手引き（第2.0版）、または実際の挙動 |
+| 8 | ~~`documentCode`（中間書類コード）のコード表~~ | 解決済み。`docs/第Ⅲ章コード表(C0010-C1570).pdf`（コードINDEX C0840／C0860）、`docs/DECISIONS.md` 16章参照 |
 
 （解決済み：app_progress の項目定義、レスポンス形式＝JSON、HTTPステータスとAPIステータスの対応、番号参照API・PCT国内移行APIの番号書式。いずれも Swagger 定義から確認した）
 
