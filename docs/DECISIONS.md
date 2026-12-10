@@ -372,6 +372,7 @@ API経由・キャッシュ経由のどちらでも`_build_success_payload`を�
 ---
 
 ## 15. `erasureIdentifier`／`nationalPriorityLawCd`のコード表を入手・実装
+## 14. `erasureIdentifier`／`nationalPriorityLawCd`のコード表を入手・実装
 
 **事象**：ユーザーが`docs/コード表一覧.pdf`（JPOの全マスタのコードINDEX目次、23ページ）・
 `docs/出願マスタコード表.pdf`（177ページ）・`docs/登録マスタコード表.pdf`（106ページ）・
@@ -420,6 +421,7 @@ API経由・キャッシュ経由のどちらでも`_build_success_payload`を�
 
 **実データでの検証状況**：`erasureIdentifier`は`"00"`・`"01"`を実データで確認済み
 （9章参照）。それ以外の値（`"02"`〜`"15"`）および`nationalPriorityLawCd`は、コード表の
+（10章参照）。それ以外の値（`"02"`〜`"15"`）および`nationalPriorityLawCd`は、コード表の
 記述を実装に反映したのみで、実データでの値確認はできていない。
 
 **対応**：`codes.py`に`ERASURE_IDENTIFIER`（05310）・`NATIONAL_PRIORITY_LAW_CD`（01290）
@@ -441,6 +443,7 @@ API経由・キャッシュ経由のどちらでも`_build_success_payload`を�
 かった（出願マスタの01420「書類種別」は`0`〜`8`／`P`／`L`の1桁コードで、`documentCode`
 とは異なる体系）。別のマスタ（JPOの「書類コード一覧」等）が必要と見られたが、
 → 2026-12-10、16章の通り`docs/第Ⅲ章コード表(C0010-C1570).pdf`（コードINDEX
+→ 2026-12-10、15章の通り`docs/第Ⅲ章コード表(C0010-C1570).pdf`（コードINDEX
 C0840／C0860）で解決した。
 
 ---
@@ -448,6 +451,9 @@ C0840／C0860）で解決した。
 ## 16. `documentCode`（中間書類コード）マスタを入手・実装（SQLite化）
 
 **事象**：15章で「別のマスタが必要」としていた`documentCode`について、ユーザーが
+## 15. `documentCode`（中間書類コード）マスタを入手・実装（SQLite化）
+
+**事象**：14章で「別のマスタが必要」としていた`documentCode`について、ユーザーが
 `docs/第Ⅲ章コード表(C0010-C1570).pdf`（JPOの「整理標準化データコード表」、全108ページ、
 コードINDEX C0010〜C1570）を用意してくれた。この中の**C0840（中間コード・審査、
 出願関係書類の識別）**と**C0860（中間コード・登録、登録関係書類の識別）**が
@@ -508,6 +514,9 @@ C0840／C0860）で解決した。
 | 4 | 残回数がリセットされる時刻（JST 0時） | SPEC.mdの想定通りJST 0時として実装。実際の挙動は運用で確認 |
 | 9 | `erasureIdentifier`の`"02"`〜`"15"`・`nationalPriorityLawCd`の実データでの値検証 | 15章でコード表は入手・実装済みだが、`"00"`／`"01"`以外は実データでの確認ができていない |
 | 10 | `documentCode`マスタ（1,357件）の目視検証 | 16章参照。自動抽出のため全件の目視検証はできていない |
+| 7 | cite_doc_infoのコード表07010／07020／07060／07070／07080の意味 | 未入手。元の値をそのまま返す |
+| 8 | `erasureIdentifier`の`"02"`〜`"15"`・`nationalPriorityLawCd`の実データでの値検証 | 14章でコード表は入手・実装済みだが、`"00"`／`"01"`以外は実データでの確認ができていない |
+| 9 | `documentCode`マスタ（1,357件）の目視検証 | 15章参照。自動抽出のため全件の目視検証はできていない |
 
 （解決済み：app_progress_simpleの`documentSeparator`／`documentCode`は6章の通り2026-12-09に実API疎通確認で確定。
 cite_doc_infoの`patentDoc`／`nonPatentDoc`が配列であることも8章の通り2026-12-09に実API疎通確認で確定。
@@ -516,3 +525,6 @@ cite_doc_infoの`patentDoc`／`nonPatentDoc`が配列であることも8章の�
 cite_doc_infoのコード表07010／07060／07070／07080（`citationType`／`documentType`／`issueCountryCd`／
 `issueDateType`）も14章の通り2026-12-09に`docs/引用文献マスタコード表.pdf`の入手と実API疎通確認
 （出願番号JP2016182538、特願2025-090552）で全項目確定）
+14章の通り2026-12-10にユーザー提供のマスタコード表PDFで確定。
+`documentCode`（中間書類コード）マスタも15章の通り2026-12-10に
+`docs/第Ⅲ章コード表(C0010-C1570).pdf`の入手で全1,357件確定）
