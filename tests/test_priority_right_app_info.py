@@ -62,6 +62,40 @@ async def test_fetch_priority_right_app_info_success_enriches_and_caches(
 
 
 @pytest.mark.respx(assert_all_called=False)
+async def test_fetch_priority_right_app_info_national_priority_law_cd_is_converted(
+    respx_mock, jpo_client: JpoApiClient, quota: QuotaManager, no_sleep
+) -> None:
+    """nationalPriorityLawCd（コード表01290）に*_nameを併記する。"""
+    mock_token_endpoint(respx_mock)
+    national_priority_data = {
+        "applicationNumber": "2020008423",
+        "priorityRightInformation": [
+            {
+                "parisPriorityApplicationNumber": "",
+                "parisPriorityDate": "",
+                "parisPriorityCountryCd": "",
+                "nationalPriorityLawCd": "1",
+                "nationalPriorityApplicationNumber": "2019012345",
+                "nationalPriorityInternationalApplicationNumber": "",
+                "nationalPriorityDate": "20190315",
+            }
+        ],
+    }
+    respx_mock.get(PRIORITY_RIGHT_APP_INFO_URL).mock(
+        return_value=httpx.Response(
+            200, json=api_response_body(status_code="100", data=national_priority_data)
+        )
+    )
+
+    payload = await fetch_priority_right_app_info(
+        client=jpo_client, quota=quota, application_number="2020008423"
+    )
+
+    priority = payload["data"]["priorityRightInformation"][0]
+    assert priority["nationalPriorityLawCd_name"] == "特許"
+
+
+@pytest.mark.respx(assert_all_called=False)
 async def test_fetch_priority_right_app_info_validation_error(
     respx_mock, jpo_client: JpoApiClient, quota: QuotaManager
 ) -> None:

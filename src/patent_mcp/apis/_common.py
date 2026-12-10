@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import codes
+from .. import codes, document_codes
 from ..client import JpoApiClient
 from ..errors import api_status_info
 from ..numbers import (
@@ -128,33 +128,50 @@ def add_code_name(d: dict, field: str, table: dict[str, str]) -> None:
             d[f"{field}_name"] = name
 
 
+def add_document_code_name(d: dict, field: str) -> None:
+    """documentCode（中間書類コード）に`*_name`を併記する。件数が多い（約1,357件）
+    ため`document_codes`モジュール（SQLite参照）を使う（docs/DECISIONS.md参照）。"""
+    value = d.get(field)
+    if isinstance(value, str):
+        name = document_codes.get_document_code_name(value)
+        if name:
+            d[f"{field}_name"] = name
+
+
 # --- app_progress / app_progress_simple 専用の加工（SPEC.md 3.7, 3.8） ---
 
 
-#: erasureIdentifierのうち「抹消なし」を意味すると実データで確認できた値。
-#: 特願2019-097535（特許第6773840号、登録済みで2026年時点も年金納付済み）で
-#: erasureIdentifier="00"だったことから判明（docs/DECISIONS.md参照）。
-#: それ以外のコード値の意味は依然未確定。
+#: erasureIdentifierのうち「抹消なし」を意味する値。コード表05310（登録マスタ）で
+#: "00"＝「抹消されていない」と確定済み（docs/DECISIONS.md参照。codes.ERASURE_IDENTIFIER）。
 _ERASURE_IDENTIFIER_NONE_VALUES = {"", "00"}
 
 
 def _build_rights_status(data: dict) -> str:
-    # disappearanceDate（本権利消滅日）はSPEC.md上も意味が確定したフィールドなので、
-    # 値が入っていれば確定的に「権利消滅」と言い切る。erasureIdentifier（抹消識別）は
-    # 「00」（抹消なし）以外のコード値の意味が未確定（docs/DECISIONS.md参照）のため、
-    # disappearanceDateが無い状態で「00」以外の値がある場合のみ「可能性」の曖昧な
-    # 表現に留める。
-    disappearance_date = data.get("disappearanceDate")
-    if disappearance_date:
-        display_date = data.get("disappearanceDate_iso") or disappearance_date
-        return f"権利消滅（{display_date}）"
+    # erasureIdentifier（コード表05310）に「抹消なし」以外の値があれば、
+    # その具体的な抹消理由（年金不納／存続期間満了／放棄 等）で確定的に言い切る。
+    # disappearanceDate（本権利消滅日）があれば日付も併記する。コード表に無い
+    # 未知の値が返ってきた場合のみ、理由不明のまま曖昧な表現に留める
+    # （docs/DECISIONS.md参照）。
     erasure_identifier = data.get("erasureIdentifier") or ""
-    if erasure_identifier not in _ERASURE_IDENTIFIER_NONE_VALUES:
-        return (
-            "権利が抹消されている可能性があります"
-            f"（erasureIdentifier={erasure_identifier!r}。本権利消滅日は未登録です。"
-            "詳細は書類一覧を確認してください）。"
-        )
+    disappearance_date = data.get("disappearanceDate")
+    display_date = data.get("disappearanceDate_iso") or disappearance_date
+
+    if erasure_identifier and erasure_identifier not in _ERASURE_IDENTIFIER_NONE_VALUES:
+        reason = codes.code_name(codes.ERASURE_IDENTIFIER, erasure_identifier)
+        if reason is None:
+            return (
+                "権利が抹消されている可能性があります"
+                f"（erasureIdentifier={erasure_identifier!r}は未知の値です。"
+                "詳細は書類一覧を確認してください）。"
+            )
+        if display_date:
+            return f"権利消滅（{reason}、{display_date}）"
+        return f"権利消滅（{reason}）"
+
+    if disappearance_date:
+        # erasureIdentifierが「抹消なし」または空だがdisappearanceDateがある
+        # イレギュラーなケース（通常は両方そろって入る想定）。
+        return f"権利消滅（{display_date}）"
     if data.get("expireDate"):
         return f"存続期間満了日：{data['expireDate']}"
     if data.get("registrationNumber"):
@@ -198,9 +215,12 @@ def enrich_progress_data(data: dict) -> dict:
     `divisionalApplicationInformation` は app_progress_simple には存在しないため、
     キーが無ければ何もしない。app_progress と app_progress_simple の両方で共有する。
 
-    `erasureIdentifier` と `nationalPriorityLawCd` は、コード表の意味が未確定
-    （docs/DECISIONS.md参照）のため変換しない。
+    `erasureIdentifier`（コード表05310）・`nationalPriorityLawCd`（コード表01290）・
+    `documentList.documentCode`（コード表C0840／C0860）は、いずれもユーザー提供の
+    マスタコード表PDFで入手済み（2026-12-09、docs/DECISIONS.md参照）。
     """
+    add_code_name(data, "erasureIdentifier", codes.ERASURE_IDENTIFIER)
+
     for field in _TOP_LEVEL_DATE_FIELDS:
         add_date_iso(data, field)
 
@@ -210,6 +230,7 @@ def enrich_progress_data(data: dict) -> dict:
     for priority in data.get("priorityRightInformation", []):
         add_date_iso(priority, "parisPriorityDate")
         add_date_iso(priority, "nationalPriorityDate")
+        add_code_name(priority, "nationalPriorityLawCd", codes.NATIONAL_PRIORITY_LAW_CD)
 
     parent = data.get("parentApplicationInformation")
     if parent:
@@ -218,6 +239,7 @@ def enrich_progress_data(data: dict) -> dict:
     for divisional in data.get("divisionalApplicationInformation", []):
         add_date_iso(divisional, "expireDate")
         add_date_iso(divisional, "disappearanceDate")
+        add_code_name(divisional, "erasureIdentifier", codes.ERASURE_IDENTIFIER)
 
     for bibliography in data.get("bibliographyInformation", []):
         add_code_name(bibliography, "numberType", codes.NUMBER_TYPE)
@@ -227,6 +249,7 @@ def enrich_progress_data(data: dict) -> dict:
             add_code_name(document, "irirFlg", codes.IB_DOCUMENT_FLAG)
             add_code_name(document, "availabilityFlag", codes.DOCUMENT_EXISTENCE)
             add_code_name(document, "documentSeparator", codes.DOCUMENT_SEPARATOR)
+            add_document_code_name(document, "documentCode")
         documents.sort(key=lambda doc: doc.get("legalDate") or "")
         bibliography["documentList"] = documents
 

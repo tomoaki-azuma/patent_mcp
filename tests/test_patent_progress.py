@@ -85,6 +85,12 @@ async def test_fetch_patent_progress_success_enriches_and_caches(
     assert [d["legalDate"] for d in docs] == ["20200310", "20210501"]
     assert docs[0]["documentSeparator_name"] == "書誌"
     assert docs[1]["documentSeparator_name"] == "起案書"
+    # documentCode（コード表C0840/C0860）に*_nameを併記する。docs[1]はlegalDate昇順で
+    # documentCode="A01"（docs[1]="20210501"のA01="特許査定"）、docs[0]は未知のA00なので
+    # 変換しない。
+    assert docs[1]["documentCode"] == "A01"
+    assert docs[1]["documentCode_name"] == "特許査定"
+    assert "documentCode_name" not in docs[0]
 
     summary = data["summary"]
     assert summary["inventionTitle"] == "テスト発明"
