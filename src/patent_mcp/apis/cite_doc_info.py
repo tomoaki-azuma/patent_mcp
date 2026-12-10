@@ -12,9 +12,10 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from .. import codes
 from ..client import JpoApiClient
 from ..quota import QuotaManager
-from ._common import AllowExtra, add_date_iso, fetch_progress
+from ._common import AllowExtra, add_code_name, add_date_iso, fetch_progress
 
 API_NAME = "cite_doc_info"
 
@@ -51,18 +52,26 @@ class CiteDocInfoData(AllowExtra):
 
 
 def enrich_cite_doc_info_data(data: dict) -> dict:
-    """SPEC.md 3.12の加工：日付に`*_iso`を併記するのみ。
+    """SPEC.md 3.12の加工：日付に`*_iso`を併記し、コード値に`*_name`を併記する。
 
-    `citationType`／`documentType`／`issueCountryCd`／`issueDateType`は、対応する
-    コード表（07010/07060/07070/07080）を未入手のため変換しない（docs/DECISIONS.md参照）。
+    `citationType`（コード表07010）は出願番号JP2016182538、`documentType`（07060）／
+    `issueCountryCd`（07070）／`issueDateType`（07080）は非特許文献を含む出願番号
+    JP2025090552での実API確認（2026-12-09）で、いずれも実データと一致することを
+    確認済み（docs/DECISIONS.md 14章参照）。未知の値は`code_name`がNoneを返すため
+    `*_name`を付けないだけで、元の値は変換せずそのまま残る。
     divisional_app_info等と同様、要約する対象がないため`summary`は付けない。
     """
     for patent_doc in data.get("patentDoc", []):
         add_date_iso(patent_doc, "draftDate")
+        add_code_name(patent_doc, "citationType", codes.CITATION_TYPE)
 
     for non_patent_doc in data.get("nonPatentDoc", []):
         add_date_iso(non_patent_doc, "draftDate")
         add_date_iso(non_patent_doc, "issueDate")
+        add_code_name(non_patent_doc, "citationType", codes.CITATION_TYPE)
+        add_code_name(non_patent_doc, "documentType", codes.CITE_DOC_CLASSIFICATION)
+        add_code_name(non_patent_doc, "issueCountryCd", codes.ISSUE_COUNTRY_CD)
+        add_code_name(non_patent_doc, "issueDateType", codes.ISSUE_DATE_TYPE)
 
     return data
 
