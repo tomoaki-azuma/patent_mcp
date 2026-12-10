@@ -24,7 +24,7 @@ SAMPLE_DATA = {
             "applicationNumber": "2007035937",
             "publicationNumber": "",
             "registrationNumber": "1234567",
-            "erasureIdentifier": "",
+            "erasureIdentifier": "00",
             "expireDate": "20250110",
             "disappearanceDate": "",
             "divisionalGeneration": "1",
@@ -56,6 +56,8 @@ async def test_fetch_divisional_app_info_success_enriches_and_caches(
     assert data["parentApplicationInformation"]["filingDate_iso"] == "2005-01-10"
     divisional = data["divisionalApplicationInformation"][0]
     assert divisional["expireDate_iso"] == "2025-01-10"
+    # erasureIdentifier（コード表05310）に*_nameを併記する
+    assert divisional["erasureIdentifier_name"] == "抹消されていない"
     # app_progress系と異なりsummaryは付けない
     assert "summary" not in data
 

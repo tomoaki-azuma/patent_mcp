@@ -8,12 +8,14 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from .. import codes
 from ..client import JpoApiClient
 from ..quota import QuotaManager
 from ._common import (
     AllowExtra,
     DivisionalApplicationInformation,
     ParentApplicationInformation,
+    add_code_name,
     add_date_iso,
     fetch_progress,
 )
@@ -32,11 +34,11 @@ class DivisionalAppInfoData(AllowExtra):
 
 
 def enrich_divisional_app_info_data(data: dict) -> dict:
-    """SPEC.md 3.9の加工：日付に`*_iso`を併記するのみ。
+    """SPEC.md 3.9の加工：日付に`*_iso`、コード値に`*_name`を併記する。
 
     app_progress系と異なり、発明の名称・書類一覧等の元情報が無く要約する対象が
-    ないため、`summary`は付けない。`erasureIdentifier`は意味が未確定のため変換しない
-    （docs/DECISIONS.md参照）。
+    ないため、`summary`は付けない。`erasureIdentifier`（コード表05310）はユーザー
+    提供のマスタコード表PDFで入手済み（2026-12-09、docs/DECISIONS.md参照）。
     """
     parent = data.get("parentApplicationInformation")
     if parent:
@@ -45,6 +47,7 @@ def enrich_divisional_app_info_data(data: dict) -> dict:
     for divisional in data.get("divisionalApplicationInformation", []):
         add_date_iso(divisional, "expireDate")
         add_date_iso(divisional, "disappearanceDate")
+        add_code_name(divisional, "erasureIdentifier", codes.ERASURE_IDENTIFIER)
 
     return data
 
