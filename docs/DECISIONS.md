@@ -91,10 +91,376 @@ MCP サーバーに接続できなくなる（401 Unauthorized）ことを確認
 
 ---
 
-## 5. 未解決（今後確認）
+## 6. app_progress_simple のSwagger定義取得（Phase 2着手時）
+
+**日付**：2026-12-09
+
+**経緯**：`docs/SPEC.md` には app_progress_simple の項目定義が転記されていなかった
+（Phase 1着手時点ではapp_progressのみ必要だったため）。Phase 2着手にあたり、ユーザーの
+了承を得て、ClaudeがChromeブラウザでSwagger UI（`https://ip-data.jpo.go.jp/api_guide/api_reference.html`）
+を開き、`window.ui.specSelectors.specJson().toJS()` を実行して
+`/patent/v1/app_progress_simple/{出願番号}` の定義を抽出した。生のレスポンススキーマJSONは
+`docs/openapi/app_progress_simple_response_schema.json` に保存し、転記した内容は
+`docs/SPEC.md` 3.8節に記載した。
+
+**発見した食い違い**：Swaggerスキーマ上、`documentSeparator`のpatternが`^[0-9]{1}$`
+（数字1桁）、`documentCode`のpatternが`^[0-9]{7}$`（数字7桁）となっている。しかし
+app_progress（通常版）の実API疎通確認（本書1章関連、出願番号`JP2016182538`）では、
+`documentSeparator`は`S`/`Z`/`M`/`L`/`Y`/`K`/`C`等の英字、`documentCode`は`A63`/`A131`等の
+英数字混在だった。両APIは同一の特許庁内部データ（書類一覧）を参照しているはずなので、
+Swagger側のpattern記述がコピー&ペースト等で誤っている可能性が高いと判断した。
+**対応**：app_progress_simpleの実装でも、app_progressと同じコード表
+（`codes.py`のDOCUMENT_SEPARATOR）を適用する。documentCodeは今まで通り変換しない。
+
+**確認結果（2026-12-09、実API疎通確認）**：出願番号`JP2016182538`で
+`get_patent_progress_simple`を実際に呼び出し、確定した。`documentSeparator`は
+`S`（書誌）／`Z`（図面）／`M`（明細書）／`L`（請求の範囲）／`Y`（要約書）／
+`K`（起案書）／`C`（庁内書類）の英字、`documentCode`は`A63`／`A131`／`A02`等の
+英数字混在で、app_progressと完全に同じ形式だった。Swaggerスキーマの
+`^[0-9]{1}$`／`^[0-9]{7}$`という記述は誤り（JPO側のドキュメント生成時の
+コピー&ペースト等のミスと推測）と確定した。実装（`codes.py`のDOCUMENT_SEPARATOR
+をそのまま適用）は変更不要。
+
+---
+
+## 8. cite_doc_info のSwaggerスキーマ上の疑問点（Phase 2）
+
+**日付**：2026-12-09
+
+**事象**：`cite_doc_info`のSwaggerスキーマ（`docs/openapi/cite_doc_info_response_schema.json`）
+では、`patentDoc`／`nonPatentDoc`が配列ではなく単一オブジェクトとして定義されている。
+しかし実際の特許出願には通常複数の引用文献が存在するのが一般的であり、
+app_progress_simpleで見つかったSwaggerのpattern記述の誤り（6章参照）の前例もあるため、
+実際には配列で返ってくる可能性がある。
+
+**確認結果（2026-12-09、実API疎通確認）**：出願番号`JP2016182538`で`get_cite_doc_info`を
+実際に呼び出したところ、`patentDoc`／`nonPatentDoc`は**配列**で返ってきた（Pydanticモデルを
+単一オブジェクトとして定義していたため最初はバリデーションエラーになり、この場で発覚した）。
+Swaggerスキーマの単一オブジェクト定義は誤りと確定し、`apis/cite_doc_info.py`の
+`CiteDocInfoData`を`patentDoc: list[...]`／`nonPatentDoc: list[...]`に修正した。
+
+**未確定事項（コード表未入手）**：`citationType`（コード表07010）、`documentType`
+（コード表07060）、`issueCountryCd`（コード表07070）、`issueDateType`（コード表07080）は
+`codes.py`に該当するコード表を持っていないため、`*_name`への変換を行わず元の値のまま返す。
+
+---
+
+## 9. J-PlatPat固定アドレスURLの規則（出願番号からのローカル生成）
+
+**事象**：当初は`get_jpp_fixed_address` API（特許庁APIを1回消費する）を呼ばないと
+J-PlatPatの固定URLが得られない前提だった。ユーザーから「出願番号が分かればURLを
+生成できる法則があるのでは」との指摘があり、2026-12-09にブラウザでJ-PlatPatの簡易検索
+画面から「URL」機能（各検索結果行の固定アドレスコピー機能）を実機検証した。
+
+**確認結果**：固定URLは以下の形式で、出願番号（西暦4桁＋通番6桁）から機械的に
+組み立てられることを確認した。
+
+```
+https://www.j-platpat.inpit.go.jp/c1801/PU/JP-{出願年4桁}-{出願番号6桁}/{法域コード}/ja
+```
+
+- 法域コードは特許＝`10`、実用新案＝`20`（実機検証で確認。意匠・商標は未検証）。
+  本リポジトリの出願番号系ツールは`normalize_application_number`が実用新案・意匠の
+  番号を明示的に拒否するため、扱うのは常に特許（`10`）のみで良い。
+- 検証に使った5件（ユーザー提示）：JP2018045864A→特願2018-045864、
+  JP2016047852A→特願2015-257722、JP2018513005A→特願2017-553378（PCT国内移行の
+  特表番号も同じ形式）、JP2018200979A→特願2017-105691、JP2025001069U→実願2025-001069
+  （これのみ法域コード`20`）。いずれも生成したURLに実際にブラウザでアクセスし、
+  正しい案件の「文献固定アドレス用結果一覧」ページが表示されることを確認済み。
+
+**重要な制約**：このURLは**出願番号基準**であり、公開番号・公表番号・登録番号からは
+直接生成できない。検証中、同じ数字列（例：045864）が「ある年の出願番号の下6桁」としても
+「別案件の公開番号の下6桁」としても存在し、J-PlatPat検索で2件以上ヒットするケースが
+複数回発生した。公開番号→出願番号の変換は機械的な数値の読み替えでは成立せず、
+一意に決まらない場合もありうるため、`case_number_reference`等のAPIによる変換を
+省略することはできない。
+
+**対応（ユーザー了承の実装方針）**：
+- 新規のURL生成専用MCPツールは追加しない。
+- 出願番号を扱う既存ツール（`fetch_progress`経由の全API、および
+  `case_number_reference`／`pct_national_phase_application_number`）の成功時`message`に、
+  レスポンスに含まれる（または入力から正規化済みの）出願番号からローカルで組み立てた
+  固定URLを直接埋め込む（`apis/_common.py`の`build_jplatpat_url`／`jplatpat_hint`）。
+  これにより`get_jpp_fixed_address`（400回/日のクオータを消費するAPI）を呼ばずに
+  URL案内ができる。
+- `get_jpp_fixed_address`自体は撤去しない。非公式なURL規則はJPO側の仕様変更で
+  壊れる可能性があるため、ローカル生成が信頼できなくなった場合のフォールバック・
+  検証手段として維持する。
+
+**リスク**：この規則はJPOが公式に文書化したものではなく、実機観察に基づく。
+J-PlatPatのリニューアル等でURL形状が変更された場合、案内するURLが404になる
+可能性がある。定期的な実機確認が望ましい。
+
+---
+
+## 10. summaryの`rightsStatus`：`disappearanceDate`があれば「権利消滅」と言い切る
+
+**事象**：`_build_rights_status`は従来、`erasureIdentifier`か`disappearanceDate`の
+どちらかに値があれば一律「権利は消滅・抹消している可能性があります」という曖昧な
+表現を返していた。ユーザーから、実際の案件（抹消識別`01`・本権利消滅日
+`2022-11-22`が入っているケース）で確認したところ実態と合っていたが、
+「権利消滅（2022-11-22）」のように言い切ったほうが分かりやすい、との指摘を受けた。
+
+**対応**：`disappearanceDate`（本権利消滅日）はSPEC.md上も意味が確定しているフィールド
+（9章の`erasureIdentifier`とは異なり未確定事項に挙がっていない）のため、値が入っていれば
+確定的に`権利消滅（{disappearanceDate_iso}）`と表示するよう変更した。`erasureIdentifier`
+単体（`disappearanceDate`が空）のみ値がある場合は、コード値の意味が依然未確定
+（#2参照）なため、従来通り「可能性があります」という曖昧な表現のまま残す。
+`erasureIdentifier`自体の値（"01"等）をコード表的に解釈するわけではないので、
+上の未解決事項#2の状態（未確認）は変わらない。
+
+**追記（2026-12-09、実API疎通確認）**：上記の対応には不具合があった。
+`erasureIdentifier`が`"00"`という**空でない文字列**の場合、Pythonの`if data.get(...)`
+だけでは真と判定されてしまい、実際には抹消されていない案件まで「抹消されている
+可能性があります」と誤表示していた。ユーザー提供の出願番号**特願2019-097535**
+（特許第6773840号「カラオケシステム」、株式会社第一興商、登録日2020-10-05、
+存続期間満了日2039-05-24、2026年時点でも年金納付書・年金領収書が発行され続けている
+生きている特許）を実際に`get_patent_progress`で取得したところ`erasureIdentifier="00"`・
+`disappearanceDate=""`だったことから、**`"00"`は「抹消なし」を意味する値**と判明した。
+`_build_rights_status`を、`erasureIdentifier`が`""`または`"00"`（`_ERASURE_IDENTIFIER_NONE_VALUES`）
+の場合は「抹消なし」として扱うよう修正した。`"00"`／`""`以外の値の意味は依然未確定
+（上の未解決事項#2は変わらず）。
+
+**「みなし取下げ」（特許法48条の3第4項）の判定は未実装**：別途ユーザーから、ある案件で
+出願審査請求がなされないまま出願から3年が経過し「みなし取下げ」になったにもかかわらず、
+`rightsStatus`が「審査・手続中と見られます」と表示された、との報告があった。この判定を
+実装するには、みなし取下げになった実際の案件の`bibliographyInformation[].documentList`
+の中身（審査請求書が無いこと、どのdocumentCode／documentDescriptionでそれと分かるか）を
+確認する必要があるが、今回実地確認した特願2019-097535は正常に登録済みの案件で
+みなし取下げの実例ではなかったため、未着手。みなし取下げになった実際の出願番号が
+得られ次第、対応する。
+
+---
+
+## 11. 出願番号指定系ツールでの公開番号の自動変換
+
+**事象**：ユーザーからのフィードバックで、`get_patent_progress`等の経過情報系ツールに
+公開番号（例：`JP2018045864A`）を渡すと形式エラーになり、`get_case_number_reference`で
+事前に出願番号を調べてから照会する、という2手順が必要だった。手順を1つ減らしたい、
+との要望。
+
+**対応（ユーザー了承の実装方針）**：`fetch_progress`経由のツールで、引数が出願番号として
+解釈できない場合は公開番号として解釈を試み、解釈できれば内部で`case_number_reference`
+（kind="publication"）を呼んで出願番号に変換してから本来のAPIを呼ぶように変更した
+（`apis/_common.py`の`_resolve_application_number`）。
+
+**アクセス回数への影響**：出願番号を直接渡した場合は従来通り1回のまま。公開番号を
+渡した場合のみ`case_number_reference`の呼び出し（1回）が追加され、合計2回になる
+（ユーザー確認済み、2026-12-09）。登録番号の自動変換は対象外とした
+（`case_number_reference`はkindごとに別エンドポイントがあり、登録番号からの変換も
+技術的には同様に可能だが、今回要望があったのは公開番号のみのため、スコープを広げない）。
+
+**実装上の注意**：`case_number_reference.py`は`_common.py`の`jplatpat_hint`／`now_iso`に
+依存しているため、`_common.py`から`case_number_reference.py`をトップレベルでimportすると
+循環参照になる。関数内（呼び出し時）の遅延importで回避した。
+
+---
+
+## 12. キャッシュが古いenrich／message結果を返し続けていた不具合の修正
+
+**事象**：ユーザー報告で、`get_patent_progress`系ツールの`message`末尾にJ-PlatPat固定
+URL（9章で実装）が入っていないケースがあった。原因を調査したところ、
+`fetch_progress`の旧実装は**API呼び出し結果の完全なペイロード（`message`・
+enrich済み`data.summary`を含む）をそのままSQLiteキャッシュに保存**しており、
+キャッシュTTL（既定24時間）の間はコード側のenrich／メッセージ生成ロジックを
+変更しても、既にキャッシュ済みの出願番号への再問い合わせには反映されなかった。
+9章（J-PlatPat URL埋め込み）や10章（`rightsStatus`表示改善）の変更は、この
+キャッシュに阻まれて実運用には反映されていなかったことになる。
+
+**対応**：キャッシュには**APIレスポンスの生データ（`raw_data`、enrich前）のみ**を
+保存するよう変更した。`enrich`と`_success_message`（J-PlatPat URL案内を含む）は、
+API経由・キャッシュ経由のどちらでも`_build_success_payload`を通して**毎回**
+計算し直す。これにより、enrichやメッセージ生成ロジックを変更すれば、既にキャッシュ
+済みの出願番号でも次回問い合わせ時から新ロジックの結果が返るようになる。
+
+**移行**：`raw_data`キーを持たない旧形式のキャッシュ行（この変更より前に保存された
+もの）はキャッシュミス扱いとし、無視して特許庁APIを呼び直す（1回だけ余分に
+消費するが、以降は新形式で保存され直す）。DBのマイグレーションや一括削除は
+行っていない。
+
+**教訓**：今後も`enrich`・`_success_message`・`_build_rights_status`等の表示ロジックを
+変更する際は、「変更後すぐに反映されるか（＝生データ以外をキャッシュしていないか）」を
+確認すること。
+
+---
+
+## 13. message末尾にURLが入らない件の再発と、トップレベル`jplatpat_url`キーの新設
+
+**事象**：12章でキャッシュ不具合を修正した後も、ユーザーから「最後にURLが出ないのは
+変わっていなかった」との報告があった。調査の結果、2つの要因が判明した。
+
+1. **`case_number_reference`・`pct_national_phase_application_number`は12章の修正が
+   及んでいなかった**：この2APIは`fetch_progress`を使わない専用の取得フロー
+   （「kind＋案件番号」の2パラメータを取るため）を持っており、12章では
+   `_common.fetch_progress`側しか直していなかった。この2APIは相変わらず
+   `message`込みの完全なpayloadをそのままキャッシュしており、ロジック変更前に
+   キャッシュ済みの番号への再問い合わせでは古い`message`（URLなし）が返り続けていた。
+2. **`message`という自然文に情報を載せる設計そのものの脆さ**：ユーザー（＝呼び出し側の
+   LLM）が`message`の文言を読み飛ばして要約してしまえば、実際にはURLが入っていても
+   最終的な回答には出てこない。
+
+**対応**：
+- `case_number_reference.py`・`pct_national_phase_application_number.py`のキャッシュも、
+  `fetch_progress`と同様に生データ（`raw_data`）のみを保存し、`message`・`jplatpat_url`は
+  毎回組み立て直す方式に直した（共通ヘルパー`apis/_common.py`の
+  `build_reference_success_payload`／`quota_block_from_status`を新設し、両ファイルで共有）。
+  旧形式（`raw_data`キーを持たない）キャッシュは無視してAPIを呼び直す（12章と同じ移行戦略）。
+- ユーザー提案により、**全ツールの返却JSONのトップレベルに`jplatpat_url`キー**
+  （成功時はURL文字列、それ以外は`None`）を常に持たせるようにした。`message`の自然文に
+  頼らず、呼び出し側が構造化データとして確実にURLを取得できるようにするため。
+  `_build_success_payload`・`build_reference_success_payload`・`fetch_progress`内の全エラー
+  分岐（validation／quota超過／API失敗／not_found）のそれぞれに追加した。
+
+**教訓**：`fetch_progress`経由のAPIと専用フローのAPI（`case_number_reference`／
+`pct_national_phase_application_number`）は見た目が似ているため、片方だけ修正して
+もう片方を見落とすミスが今回も起きた。今後similar な共通ロジック変更をする際は、
+`grep -rn "fetch_case_number_reference\|fetch_pct_national_phase"`等で専用フロー側の
+ファイルも必ず確認すること。
+
+---
+
+## 14. `erasureIdentifier`／`nationalPriorityLawCd`のコード表を入手・実装
+
+**事象**：ユーザーが`docs/コード表一覧.pdf`（JPOの全マスタのコードINDEX目次、23ページ）・
+`docs/出願マスタコード表.pdf`（177ページ）・`docs/登録マスタコード表.pdf`（106ページ）・
+`docs/申請人登録コード表.pdf`（2ページ）を用意してくれた。未解決事項#2（`erasureIdentifier`／
+`nationalPriorityLawCd`のコード値の意味）の解決に使えないか調査した。
+
+**手順**：177〜106ページの巨大なPDFを全ページ読むのは非効率なため、`pdftotext -layout`で
+全文テキスト化し、`grep`でコードINDEX番号・キーワード（「抹消識別」「四法コード」）を
+検索して該当ページを特定してから、そのページだけ画像として`Read`した。
+
+**判明した内容**：
+
+- **`erasureIdentifier`（抹消識別）はコード表05310（5. 登録マスタ）**に対応。
+  「登録（権利）を抹消した理由を表す」という説明も、既存の実データ確認結果
+  （特願2019-097535＝`"00"`で登録済み生存中、ユーザー報告の特許第7545193号＝`"01"`で
+  権利消滅2022-11-22）と整合する。全13種のコード値：
+
+  | コード | 意味 |
+  |---|---|
+  | `00` | 抹消されていない |
+  | `01` | 年金不納による抹消 |
+  | `02` | 存続期間満了による抹消 |
+  | `03` | 放棄による抹消 |
+  | `04` | 無効審判の確定による抹消 |
+  | `05` | 取消審判確定による抹消 |
+  | `06` | 更新無効審判の確定による抹消 |
+  | `07` | 猶予の特許・登録料不納による抹消 |
+  | `08` | 分割済み |
+  | `12` | その他 |
+  | `13` | 欠号 |
+  | `14` | 出願却下 |
+  | `15` | 付与後異議による抹消 |
+
+- **`nationalPriorityLawCd`（四法コード）はコード表01290（1. 出願マスタ(特実)）**に対応。
+  「出願が特許、実用新案、意匠登録、商標登録のいずれに対してなされたかの識別」という
+  説明が、`priorityRightInformation`の「国内優先権四法コード」という項目名と完全に
+  一致する。
+
+  | コード | 意味 |
+  |---|---|
+  | `1` | 特許 |
+  | `2` | 実用新案 |
+  | `3` | 意匠 |
+  | `4` | 商標 |
+  | `9` | その他・共通 |
+
+**実データでの検証状況**：`erasureIdentifier`は`"00"`・`"01"`を実データで確認済み
+（10章参照）。それ以外の値（`"02"`〜`"15"`）および`nationalPriorityLawCd`は、コード表の
+記述を実装に反映したのみで、実データでの値確認はできていない。
+
+**対応**：`codes.py`に`ERASURE_IDENTIFIER`（05310）・`NATIONAL_PRIORITY_LAW_CD`（01290）
+を追加し、以下に適用した。
+- `erasureIdentifier`：`apis/_common.py`の`enrich_progress_data`（app_progress／
+  app_progress_simpleのトップレベル・`divisionalApplicationInformation[]`）、
+  `apis/divisional_app_info.py`の`divisionalApplicationInformation[]`
+- `nationalPriorityLawCd`：`apis/_common.py`の`enrich_progress_data`、
+  `apis/priority_right_app_info.py`の`priorityRightInformation[]`
+
+さらに、`_build_rights_status`（`summary.rightsStatus`）を全面的に改善し、
+`erasureIdentifier`がコード表に載っている値であれば、`disappearanceDate`が無くても
+具体的な抹消理由（例：「権利消滅（年金不納による抹消）」）で確定的に言い切るように
+変更した。コード表に無い未知の値のときのみ、従来通り曖昧な「可能性があります」
+表現に留める。
+
+**`documentCode`（中間書類コード）は当時は未解決**：`documentCode`の実際の値
+（`A63`／`A131`／`A02`等）に対応するコード表は、今回入手した4つのPDFには見当たらな
+かった（出願マスタの01420「書類種別」は`0`〜`8`／`P`／`L`の1桁コードで、`documentCode`
+とは異なる体系）。別のマスタ（JPOの「書類コード一覧」等）が必要と見られたが、
+→ 2026-12-10、15章の通り`docs/第Ⅲ章コード表(C0010-C1570).pdf`（コードINDEX
+C0840／C0860）で解決した。
+
+---
+
+## 15. `documentCode`（中間書類コード）マスタを入手・実装（SQLite化）
+
+**事象**：14章で「別のマスタが必要」としていた`documentCode`について、ユーザーが
+`docs/第Ⅲ章コード表(C0010-C1570).pdf`（JPOの「整理標準化データコード表」、全108ページ、
+コードINDEX C0010〜C1570）を用意してくれた。この中の**C0840（中間コード・審査、
+出願関係書類の識別）**と**C0860（中間コード・登録、登録関係書類の識別）**が
+`documentCode`の定義そのものだった。
+
+**規模**：C0840が362項目（10ページ）、C0860が999項目（25ページ）と、これまでの
+コード表（最大でも312件）とは桁違いに大きい。全ページを画像として目視転記するのは
+時間・ツール呼び出し回数・転記ミスのリスクの観点で非効率と判断し、ユーザー了承の上で
+方針転換した：`pdftotext -layout`で全文テキスト化し、Pythonの正規表現で自動パースする。
+
+**パースの要点**：
+- PDFのセル結合（1コードに「特許向け」「実用新案向け」の2つの意味が割り当たる行）が、
+  テキスト抽出時に「意味１行→コード行→意味２行」の順に崩れるため、`code_only`
+  （項番＋コードのみの行）を見つけたら前後の「意味のみ」行にそのコードを遡及的に
+  割り当てる2パス処理を実装。
+- 「特」「実」列が●かどうかは、テキスト中の●の文字位置がヘッダー行の「特」「実」の
+  列位置に近いかどうかで判定（C0840は特＝61文字目／実＝65文字目、C0860は特＝50文字目／
+  実＝54文字目。ヘッダー行から動的に算出）。
+- `〃`（同上記号、実用新案側の行で特許側と同じ意味を示す）は、直前の有効な意味で
+  置換する後処理を実装。
+- 本リポジトリは特許出願の出願番号のみ扱う（`normalize_application_number`が実用新案を
+  拒否する）ため、1コードに特許向け・実用新案向け両方の意味がある場合は特許向けを採用。
+- C0840とC0860の両方に存在する5コード（`A01`／`A045`／`A26`／`A28`／`A29`）は、
+  表記ゆれ程度の違い（「特許査定」と「特許査定書」等）しかないため、C0840（審査）側の
+  表記を優先し、重複を除去。
+
+**最終結果**：重複なし1,357件のコード表を`src/patent_mcp/data/document_codes.csv`
+（人間が読めるソース）として保存し、`scripts/build_document_codes_db.py`で
+`src/patent_mcp/data/document_codes.sqlite`（アプリが参照する読み取り専用DB）を生成。
+`uv build`で生成したwheelに`data/`配下のファイルが自動的に含まれることを確認済み
+（`uv_build`バックエンドの既定動作、追加設定不要）。
+
+**実データでの検証**：これまでの実データ確認（特願2019-097535等）で観測した
+`documentCode`全8種（`A01`＝特許査定、`A61`＝登録料納付、`A621`＝出願審査請求書、
+`A63`＝特許願、`R100`＝特許料納付書、`R150`＝特許証、`R20`＝特許料納付書、
+`R250`＝年金領収書、年金領収書（分納））が、すべてこのコード表と完全一致することを
+確認した。
+
+**対応**：`document_codes.py`新設（SQLite読み取り専用アクセス、
+`get_document_code_name(code)`）。コード数が1,357件と多いため、他のコード表のように
+`codes.py`の辞書リテラルにはせず、別モジュール・別ファイルで管理する設計とした
+（ユーザー提案）。`apis/_common.py`に`add_document_code_name`を追加し、
+`enrich_progress_data`の`documentList`処理で`documentCode`に`*_name`を併記する。
+
+**未検証の点**：SQLiteデータはpdftotext経由の自動抽出であり、目視での全件検証は
+行っていない（1,357件は非現実的）。上記8種の実データ一致とサンプル抽出での
+目視確認は行ったが、転記ミス（特に複雑な継続行パターン）が残っている可能性は
+否定できない。疑わしい値が見つかった場合は`src/patent_mcp/data/document_codes.csv`
+を直接確認・修正し、`scripts/build_document_codes_db.py`を再実行すること。
+
+---
+
+## 7. 未解決（今後確認）
 
 | # | 事項 | 状況 |
 |---|---|---|
-| 2 | `erasureIdentifier`／`nationalPriorityLawCd` のコード値の意味 | 未確認。元の値をそのまま返し、変換しない（SPEC.md 3.7の方針通り） |
 | 3 | 旧形式の国際出願番号・国際公開番号がAPIで通るか | Phase 1では関数と単体テストまで。1-14実装時（Phase 2以降）に確認 |
 | 4 | 残回数がリセットされる時刻（JST 0時） | SPEC.mdの想定通りJST 0時として実装。実際の挙動は運用で確認 |
+| 7 | cite_doc_infoのコード表07010／07020／07060／07070／07080の意味 | 未入手。元の値をそのまま返す |
+| 8 | `erasureIdentifier`の`"02"`〜`"15"`・`nationalPriorityLawCd`の実データでの値検証 | 14章でコード表は入手・実装済みだが、`"00"`／`"01"`以外は実データでの確認ができていない |
+| 9 | `documentCode`マスタ（1,357件）の目視検証 | 15章参照。自動抽出のため全件の目視検証はできていない |
+
+（解決済み：app_progress_simpleの`documentSeparator`／`documentCode`は6章の通り2026-12-09に実API疎通確認で確定。
+cite_doc_infoの`patentDoc`／`nonPatentDoc`が配列であることも8章の通り2026-12-09に実API疎通確認で確定。
+`erasureIdentifier`（コード表05310）／`nationalPriorityLawCd`（コード表01290）のコード値の意味は
+14章の通り2026-12-10にユーザー提供のマスタコード表PDFで確定。
+`documentCode`（中間書類コード）マスタも15章の通り2026-12-10に
+`docs/第Ⅲ章コード表(C0010-C1570).pdf`の入手で全1,357件確定）

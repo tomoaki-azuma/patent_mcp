@@ -1,0 +1,141 @@
+{
+  "parameters": [
+    {
+      "schema": {
+        "pattern": "^[0-9]{10}$",
+        "example": 2020008423
+      },
+      "name": "出願番号",
+      "in": "path",
+      "required": true,
+      "description": "西暦4桁+0埋め6桁"
+    }
+  ],
+  "summary": "特許引用文献情報取得API",
+  "responseKeys": [
+    "200",
+    "401",
+    "429",
+    "500",
+    "504"
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "result": {
+        "type": "object",
+        "description": "取得結果",
+        "properties": {
+          "statusCode": {
+            "type": "string",
+            "description": "ステータスコード",
+            "pattern": "^[0-9]{3}$"
+          },
+          "errorMessage": {
+            "type": "string",
+            "description": "エラーメッセージ"
+          },
+          "remainAccessCount": {
+            "type": "string",
+            "description": "残アクセス数"
+          },
+          "data": {
+            "type": "object",
+            "description": "詳細情報データ",
+            "properties": {
+              "applicationNumber": {
+                "type": "string",
+                "pattern": "^[0-9]{10}$",
+                "description": "出願番号"
+              },
+              "patentDoc": {
+                "type": "object",
+                "description": "特許文献情報データ",
+                "properties": {
+                  "draftDate": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$",
+                    "description": "起案日"
+                  },
+                  "citationType": {
+                    "type": "string",
+                    "description": "種別\n\n2文字固定長（コード表07010を参照）\n"
+                  },
+                  "citationOrder": {
+                    "type": "string",
+                    "description": "引用順番"
+                  },
+                  "documentNumber": {
+                    "type": "string",
+                    "description": "文献番号\n\n12〜16文字（コード表07020を参照）\n"
+                  }
+                }
+              },
+              "nonPatentDoc": {
+                "type": "object",
+                "description": "非特許文献情報データ",
+                "properties": {
+                  "draftDate": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$",
+                    "description": "起案日"
+                  },
+                  "citationType": {
+                    "type": "string",
+                    "description": "種別\n\n2文字固定長（コード表07010を参照）\n"
+                  },
+                  "citationOrder": {
+                    "type": "string",
+                    "description": "引用順番"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "description": "文献分類\n\n3文字固定長（コード表07060を参照）\n"
+                  },
+                  "authorName": {
+                    "type": "string",
+                    "description": "著者/翻訳者名"
+                  },
+                  "paperTitle": {
+                    "type": "string",
+                    "description": "論文名/タイトル"
+                  },
+                  "publicationName": {
+                    "type": "string",
+                    "description": "刊行物名"
+                  },
+                  "issueCountryCd": {
+                    "type": "string",
+                    "description": "発行国コード\n\n2文字固定長（コード表07070を参照）\n"
+                  },
+                  "publisher": {
+                    "type": "string",
+                    "description": "発行所／発行者"
+                  },
+                  "issueDate": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$",
+                    "description": "発行／受入年月日"
+                  },
+                  "issueDateType": {
+                    "type": "string",
+                    "description": "年月日フラグ\n\n1文字固定長（コード表07080を参照）\n"
+                  },
+                  "issueNumber": {
+                    "type": "string",
+                    "description": "版数／巻／号数"
+                  },
+                  "citationPages": {
+                    "type": "string",
+                    "description": "引用頁"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "description200": "HTTPステータスコードが200の場合に設定するAPIのステータスコードを以下に記載する。\n\n文字エンコードはUTF8。\n\njson形式で以下を返却。\n\n* 処理結果に応じたステータスコード\n\n* エラーが発生した場合のエラーメッセージ\n\n* 残アクセス回数\n\n* 詳細情報データ  (取得した引用文献情報を格納したオブジェクト)\n\n※正常終了以外で結果が返却された場合、詳細情報データには空オブジェクトが設定される。\n\nステータスコード・エラーメッセージ、結果返却時の詳細は以下\n\n-------------------------------------------------------------------------------------\n\n◆100：正常終了\n\n正常に情報を取得できた場合に返却される\n\n※返却する詳細情報データについて。\n\n* 値がないパラメーターは空文字が設定される。\n* 繰り返しがある想定のパラメーターに値がない場合は空配列が設定される\n\n\n◆107：該当データなし\n\nリクエストされたパラメーターに紐付く情報がない場合に発生する。\n\n\n◆203：アクセス上限超過\n\n1日のアクセス数が上限値を超えているため、アクセスを制限している。\n\n\n◆208：パラメーター値入力不可文字\n\nパラメーターの値に、「タブ文字、半角カンマ、半角コロン、半角パイプライン」の文字が入力された場合に発生する。\n\n\n◆999：想定外のエラー\n\nサーバーは正常に稼働しているが、何らかの理由でデータが取得できなかった。\n\n-------------------------------------------------------------------------------------\n\nSchemaのpatternに設定されている文字は正規表現の文字列を定義\n\n例：^[[0-9]]{10}$ ⇒ 0～9の数字を10桁"
+}

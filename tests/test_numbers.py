@@ -199,3 +199,9 @@ def test_normalize_number_explicit_kind() -> None:
 def test_normalize_number_unknown_kind() -> None:
     with pytest.raises(NumberValidationError, match="不明な kind"):
         normalize_number("2020008423", kind="not_a_kind")
+
+
+def test_normalize_number_registration_kind() -> None:
+    result = normalize_number("特許第6036291号", kind="registration")
+    assert result.normalized == "6036291"
+    assert result.number_type == "06"
