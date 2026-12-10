@@ -426,13 +426,20 @@ Swagger定義は2026-12-09に、3.8〜3.11節と同じ方法で抽出した
 定義されていたが、これは誤り。2026-12-09の実API疎通確認（出願番号`JP2016182538`）で、
 実際には**配列**で返ってくることを確認した（他のAPIと同様の繰り返し項目として扱う）。
 
-**コード表が未入手の項目（未確定事項）**：`citationType`（コード表07010）、
-`documentType`（コード表07060）、`issueCountryCd`（コード表07070）、
-`issueDateType`（コード表07080）は、`codes.py`に該当するコード表を未だ持っていないため、
-`*_name`への変換は行わず元の値をそのまま返す。
+**コード表の入手・実装（2026-12-09。docs/DECISIONS.md 14章参照）**：`citationType`
+（コード表07010）、`documentType`（コード表07060）、`issueCountryCd`（コード表07070）、
+`issueDateType`（コード表07080）は、`docs/引用文献マスタコード表.pdf`を基に
+`codes.py`（`CITATION_TYPE`／`CITE_DOC_CLASSIFICATION`／`ISSUE_COUNTRY_CD`／
+`ISSUE_DATE_TYPE`）へコード表を実装し、`*_name`を併記するようにした。`citationType`は
+実データ（出願番号JP2016182538）、`documentType`／`issueCountryCd`／`issueDateType`は
+非特許文献を含む実データ（出願番号JP2025090552）で、いずれも値が一致することを
+確認済み。コード表に無い値はこれまで通り変換しない。
 
 **MCPツールの返却で行う加工**：
 - `patentDoc.draftDate`／`nonPatentDoc.draftDate`／`nonPatentDoc.issueDate`に`*_iso`を併記する。
+- `patentDoc.citationType`／`nonPatentDoc.citationType`／`nonPatentDoc.documentType`／
+  `nonPatentDoc.issueCountryCd`／`nonPatentDoc.issueDateType`に`*_name`を併記する
+  （コード表に無い値は付けない）。
 - divisional_app_info等と同様、`summary`は付けない。
 
 ---
