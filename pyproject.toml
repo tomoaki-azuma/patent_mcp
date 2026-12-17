@@ -5,6 +5,8 @@ description = "各国特許庁の特許情報取得APIを提供するMCPサー�
 authors = [
     { name = "tomoaki-azuma", email = "63494625+tomoaki-azuma@users.noreply.github.com" }
 ]
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=4.2.7",
