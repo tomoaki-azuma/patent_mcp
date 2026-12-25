@@ -23,8 +23,8 @@ Swaggerスキーマ（`docs/openapi/*.json`）や実API疎通確認（`docs/DECI
 | シンプル版特許経過情報 | `app_progress_simple/{出願番号}` | 実装済み：`apis/app_progress_simple.py`（`get_patent_progress_simple`） |
 | 特許分割出願情報 | `divisional_app_info/{出願番号}` | 実装済み：`apis/divisional_app_info.py`（`get_divisional_app_info`） |
 | 特許優先基礎出願情報 | `priority_right_app_info/{出願番号}` | 実装済み：`apis/priority_right_app_info.py`（`get_priority_right_app_info`） |
-| 特許申請人氏名・名称 | `applicant_attorney_cd/{申請人コード}` | **未実装**（SPEC.md 3.6のアクセス上限表には記載あり、個別定義章なし） |
-| 特許申請人コード | `applicant_attorney/{申請人氏名・名称}` | **未実装**（同上） |
+| 特許申請人氏名・名称 | `applicant_attorney_cd/{申請人コード}` | 実装済み：`apis/applicant_attorney_cd.py`（`get_applicant_name`） |
+| 特許申請人コード | `applicant_attorney/{申請人氏名・名称}` | 実装済み：`apis/applicant_attorney.py`（`get_applicant_code`） |
 | 特許番号参照 | `case_number_reference/{種別}/{番号}` | 実装済み：`apis/case_number_reference.py`（`get_case_number_reference`） |
 | 特許申請書類 | `app_doc_cont_opinion_amendment/{出願番号}`（Zip） | 実装済み：`apis/app_doc_cont_opinion_amendment.py`（`get_application_documents`） |
 | 特許発送書類 | `app_doc_cont_refusal_reason_decision/{出願番号}`（Zip） | 実装済み：`apis/app_doc_cont_refusal_reason_decision.py`（`get_dispatched_documents`） |
@@ -178,13 +178,13 @@ Swagger定義から確認済み：`04`=再公表番号、`05`=公告番号、`08
 
 `priorityRightInformation`の内容は上記「`priorityRightInformation[]`」参照。
 
-## 特許申請人氏名・名称（`applicant_attorney_cd`）※本リポジトリ未実装
+## 特許申請人氏名・名称（`applicant_attorney_cd`）
 
 | フィールド | 説明 | データ型 | サイズ |
 |-----------|------|---------|--------|
 | `applicantAttorneyName` | 申請人氏名・名称 | 文字列 | 1000 |
 
-## 特許申請人コード（`applicant_attorney`）※本リポジトリ未実装
+## 特許申請人コード（`applicant_attorney`）
 
 | フィールド | 説明 | データ型 | サイズ |
 |-----------|------|---------|--------|

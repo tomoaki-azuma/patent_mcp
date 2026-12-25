@@ -594,6 +594,25 @@ Swagger定義は2026-12-25に抽出した（`docs/openapi/registration_info_resp
 Swaggerの応答例ではキーが `nextPensionPaymentDate'` と引用符付きだが、誤記である。実際の応答は
 定義どおり `nextPensionPaymentDate`（実APIで確認済み。`docs/DECISIONS.md` 21章）。
 
+### 3.18 applicant_attorney_cd（特許申請人氏名・名称取得API）の定義
+
+Swagger定義は2026-12-25に抽出した（`docs/openapi/applicant_attorney_cd_response_schema.json`）。
+
+- `GET /patent/v1/applicant_attorney_cd/{申請人コード}`、申請人コードは `^[0-9]{9}$`（例：`718000266`）。
+- 返り得るstatusCodeはapp_progressと同じ（111は無い）。**1日のアクセス上限は400回**。
+- `result.data` の項目は `applicantAttorneyName`（申請人氏名・名称）のみ。
+
+### 3.19 applicant_attorney（特許申請人コード取得API）の定義
+
+Swagger定義は2026-12-25に抽出した（`docs/openapi/applicant_attorney_response_schema.json`）。
+
+- `GET /patent/v1/applicant_attorney/{申請人氏名・名称}`。**完全一致**で検索する。
+- 返り得るstatusCodeはapp_progressと同じ（111は無い）。**1日のアクセス上限は400回**。
+- `result.data` の項目は `applicantAttorney[]`（`applicantAttorneyCd` 申請人コード、`name` 氏名・名称）。
+- 半角の英数字・記号・空白・カナは、全角に変換してから検索する（`docs/DECISIONS.md` 22章）。
+  変換したときは `warnings` に検索した名称を示す。
+- 名称はURLのパスに入るため、全ての文字をパーセント符号化する。
+
 ---
 
 ## 4. 番号の正規化・変換（`numbers.py`）
@@ -861,6 +880,15 @@ get_registration_info(application_number, force_refresh=False)
 ```
 
 権利者、年金の納付状況、存続期間満了日等を返す。登録されていない出願では `found` が false になる。
+
+### 7.3.4 `get_applicant_name`・`get_applicant_code`（申請人氏名・名称／申請人コード。Phase 2）
+
+```python
+get_applicant_name(applicant_code, force_refresh=False)
+get_applicant_code(applicant_name, force_refresh=False)
+```
+
+特定の案件に結び付かないため、`jplatpat_url` は常に null とする。
 
 ### 7.4 返却形式（全ツール共通）
 

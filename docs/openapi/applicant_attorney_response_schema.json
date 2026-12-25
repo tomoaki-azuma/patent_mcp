@@ -1,0 +1,130 @@
+{
+  "parameters": [
+    {
+      "schema": {
+        "type": "string",
+        "example": "特許庁長官"
+      },
+      "name": "申請人氏名・名称",
+      "in": "path",
+      "required": true,
+      "description": "完全一致"
+    }
+  ],
+  "summary": "特許申請人コード取得API",
+  "responseKeys": [
+    "200",
+    "401",
+    "429",
+    "500",
+    "504"
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "result": {
+        "type": "object",
+        "description": "取得結果",
+        "properties": {
+          "statusCode": {
+            "type": "string",
+            "description": "ステータスコード",
+            "pattern": "^[0-9]{3}$"
+          },
+          "errorMessage": {
+            "type": "string",
+            "description": "エラーメッセージ"
+          },
+          "remainAccessCount": {
+            "type": "string",
+            "description": "残アクセス数"
+          },
+          "data": {
+            "type": "object",
+            "description": "詳細情報データ",
+            "properties": {
+              "applicantAttorney": {
+                "type": "array",
+                "description": "申請人（出願人・代理人）",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "applicantAttorneyCd": {
+                      "type": "string",
+                      "pattern": "^[0-9]{9}$",
+                      "description": "申請人コード"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "申請人氏名・名称"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": {
+    "100：正常終了": {
+      "value": {
+        "result": {
+          "statusCode": "100",
+          "errorMessage": "",
+          "remainAccessCount": "198",
+          "data": {
+            "applicantAttorney": [
+              {
+                "applicantAttorneyCd": "718000266",
+                "name": "特許庁長官"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "107：該当データなし": {
+      "value": {
+        "result": {
+          "statusCode": "107",
+          "errorMessage": "該当するデータがありません。",
+          "remainAccessCount": "99",
+          "data": {}
+        }
+      }
+    },
+    "203：アクセス上限超過": {
+      "value": {
+        "result": {
+          "statusCode": "203",
+          "errorMessage": "1日のアクセス上限を超過したため閲覧を制限します。",
+          "remainAccessCount": "",
+          "data": {}
+        }
+      }
+    },
+    "208：パラメーター値入力不可文字": {
+      "value": {
+        "result": {
+          "statusCode": "208",
+          "errorMessage": "「タブ文字、,、 :、|」の文字は利用できません。",
+          "remainAccessCount": "",
+          "data": {}
+        }
+      }
+    },
+    "999：想定外のエラー": {
+      "value": {
+        "result": {
+          "statusCode": "999",
+          "errorMessage": "想定外のエラーが発生しました。",
+          "remainAccessCount": "",
+          "data": {}
+        }
+      }
+    }
+  },
+  "description200": "HTTPステータスコードが200の場合に設定するAPIのステータスコードを以下に記載する。\n\n文字エンコードはUTF8。\n\njson形式で以下を返却。\n\n* 処理結果に応じたステータスコード\n\n* エラーが発生した場合のエラーメッセージ\n\n* 残アクセス回数\n\n* 詳細情報データ  (取得した申請人(出願人・代理人)コードの情報を格納したオブジェクト)\n\n※正常終了以外で結果が返却された場合、詳細情報データには空オブジェクトが設定される。\n\nステータスコード・エラーメッセージ、結果返却時の詳細は以下\n\n-------------------------------------------------------------------------------------\n\n◆100：正常終了\n\n正常に情報を取得できた場合に返却される\n\n※返却する詳細情報データについて。\n\n* 値がないパラメーターは空文字が設定される。\n* 繰り返しがある想定のパラメーターに値がない場合は空配列が設定される\n\n◆107：該当データなし\n\n申請人氏名・名称に紐づく申請人コード情報がない場合に発生する。\n\n\n◆203：アクセス上限超過\n\n1日のアクセス数が上限値を超えているため、アクセスを制限している。\n\n\n◆208：パラメーター値入力不可文字\n\nパラメーターの値に、「タブ文字、半角カンマ、半角コロン、半角パイプライン」の文字が入力された場合に発生する。\n\n\n◆999：想定外のエラー\n\nサーバーは正常に稼働しているが、何らかの理由でデータが取得できなかった。\n\n-------------------------------------------------------------------------------------\n\nSchemaのpatternに設定されている文字は正規表現の文字列を定義\n\n例：^[[0-9]]{10}$ ⇒ 0～9の数字を10桁"
+}

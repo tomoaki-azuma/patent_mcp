@@ -70,7 +70,7 @@
   <nav class="sidebar">
     <h1 style="font-size:1.1em;">patent_mcp<br>API Reference</h1>
     <h4>MCP tools</h4>
-    <ul><li><a href="#api-0">Patent prosecution history</a></li><li><a href="#api-1">Patent prosecution history (simplified)</a></li><li><a href="#api-2">Divisional application information</a></li><li><a href="#api-3">Priority application information</a></li><li><a href="#api-4">Patent number cross-reference</a></li><li><a href="#api-5">Cited document information</a></li><li><a href="#api-13">Patent registration information</a></li><li><a href="#api-6">J-PlatPat permanent link</a></li><li><a href="#api-7">Japanese application number of a PCT application after national phase entry</a></li><li><a href="#api-11">Documents filed by the applicant (written opinions and amendments)</a></li><li><a href="#api-12">Documents dispatched by the JPO (notices of reasons for refusal, decisions, etc.)</a></li><li><a href="#api-9">Number normalization (no API call)</a></li><li><a href="#api-10">API request limits (no API call)</a></li></ul>
+    <ul><li><a href="#api-0">Patent prosecution history</a></li><li><a href="#api-1">Patent prosecution history (simplified)</a></li><li><a href="#api-2">Divisional application information</a></li><li><a href="#api-3">Priority application information</a></li><li><a href="#api-4">Patent number cross-reference</a></li><li><a href="#api-5">Cited document information</a></li><li><a href="#api-13">Patent registration information</a></li><li><a href="#api-14">Applicant name</a></li><li><a href="#api-15">Applicant code</a></li><li><a href="#api-6">J-PlatPat permanent link</a></li><li><a href="#api-7">Japanese application number of a PCT application after national phase entry</a></li><li><a href="#api-11">Documents filed by the applicant (written opinions and amendments)</a></li><li><a href="#api-12">Documents dispatched by the JPO (notices of reasons for refusal, decisions, etc.)</a></li><li><a href="#api-9">Number normalization (no API call)</a></li><li><a href="#api-10">API request limits (no API call)</a></li></ul>
     <h4>Code tables</h4>
     <ul><li><a href="#table-number_type">Number type (13)</a></li><li><a href="#table-document_existence">Document file availability (2)</a></li><li><a href="#table-document_separator">Document type (12)</a></li><li><a href="#table-ib_document_flag">IB document flag (2)</a></li><li><a href="#table-applicant_attorney_class">Applicant / agent classification (2)</a></li><li><a href="#table-erasure_identifier">Status of the right (erasure identifier) (code table 05310) (13)</a></li><li><a href="#table-national_priority_law_cd">Law code (code table 01290) (5)</a></li><li><a href="#table-citation_type">Citation type (code table 07010) (40)</a></li><li><a href="#table-cite_doc_classification">Cited document classification (code table 07060) (14)</a></li><li><a href="#table-issue_date_type">Date type flag (code table 07080) (4)</a></li><li><a href="#table-issue_country_cd">Country / prefecture code (code table 07070) (313)</a></li><li><a href="#table-documentcode">Intermediate document code documentCode (1,455)</a></li></ul>
   </nav>
@@ -194,6 +194,36 @@
   <table class="plain"><thead><tr><th>Field</th><th>Description</th><th>Code table</th></tr></thead><tbody><tr><td><code>applicationNumber / filingDate</code></td><td>Application number / filing date (*_iso also returned)</td><td></td></tr><tr><td><code>registrationNumber / registrationDate</code></td><td>Registration number / registration date (*_iso also returned)</td><td></td></tr><tr><td><code>decisionDate</code></td><td>Date of the examiner's decision (*_iso also returned)</td><td></td></tr><tr><td><code>appealTrialDecisiondDate</code></td><td>Date of the trial / appeal decision (*_iso also returned) (spelling as defined by the API)</td><td></td></tr><tr><td><code>rightPersonInformation[].rightPersonCd / rightPersonName</code></td><td>Right holder code / right holder name</td><td></td></tr><tr><td><code>inventionTitle / numberOfClaims</code></td><td>Title of invention / number of claims</td><td></td></tr><tr><td><code>expireDate</code></td><td>Expiry date of the patent term (*_iso also returned)</td><td></td></tr><tr><td><code>nextPensionPaymentDate</code></td><td>Next annuity payment deadline (*_iso also returned)</td><td></td></tr><tr><td><code>lastPaymentYearly</code></td><td>Last year for which annuity was paid</td><td></td></tr><tr><td><code>erasureIdentifier</code></td><td>Status of the right (erasure identifier)</td><td><a class="code-link" href="#table-erasure_identifier" data-table="erasure_identifier">ERASURE_IDENTIFIER</a></td></tr><tr><td><code>disappearanceDate</code></td><td>Date the right was erased (*_iso also returned)</td><td></td></tr><tr><td><code>updateDate</code></td><td>Update date (*_iso also returned)</td><td></td></tr><tr><td><code>summary.rightsStatus</code></td><td>Summary of the status of the right</td><td></td></tr></tbody></table>
 </section>
 
+<section class="api-card" id="api-14">
+  <h3>Applicant name</h3>
+  <div class="meta">
+    <span class="pill">MCP tool: <code>get_applicant_name</code></span>
+    <span class="pill">Endpoint: <code>applicant_attorney_cd/{applicant code}</code></span>
+    <span class="pill">Limit: 400 requests/day</span>
+    <span class="pill">Phase 2</span>
+  </div>
+  <p>Looks up the name of an applicant or agent from an applicant code.</p>
+  <h4>Arguments</h4>
+  <table class="plain"><thead><tr><th>Argument</th><th>Description</th></tr></thead><tbody><tr><td><code>applicant_code</code></td><td>Applicant code (9 digits)</td></tr><tr><td><code>force_refresh</code></td><td>If True, calls the API without using the cache</td></tr></tbody></table>
+  <h4>Main fields in the returned data</h4>
+  <table class="plain"><thead><tr><th>Field</th><th>Description</th><th>Code table</th></tr></thead><tbody><tr><td><code>applicantAttorneyName</code></td><td>Name of the applicant or agent</td><td></td></tr></tbody></table>
+</section>
+
+<section class="api-card" id="api-15">
+  <h3>Applicant code</h3>
+  <div class="meta">
+    <span class="pill">MCP tool: <code>get_applicant_code</code></span>
+    <span class="pill">Endpoint: <code>applicant_attorney/{applicant name}</code></span>
+    <span class="pill">Limit: 400 requests/day</span>
+    <span class="pill">Phase 2</span>
+  </div>
+  <p>Looks up the applicant code from the name of an applicant or agent. Only exact matches are found; partial matches are not supported. Several results may be returned if more than one applicant has the same name.</p>
+  <h4>Arguments</h4>
+  <table class="plain"><thead><tr><th>Argument</th><th>Description</th></tr></thead><tbody><tr><td><code>applicant_name</code></td><td>Name of the applicant or agent, exactly as registered with the JPO (in Japanese; half-width characters are converted to full-width automatically)</td></tr><tr><td><code>force_refresh</code></td><td>If True, calls the API without using the cache</td></tr></tbody></table>
+  <h4>Main fields in the returned data</h4>
+  <table class="plain"><thead><tr><th>Field</th><th>Description</th><th>Code table</th></tr></thead><tbody><tr><td><code>applicantAttorney[]</code></td><td>Array of applicants</td><td></td></tr><tr><td><code>applicantAttorney[].applicantAttorneyCd</code></td><td>Applicant code</td><td></td></tr><tr><td><code>applicantAttorney[].name</code></td><td>Name of the applicant or agent</td><td></td></tr></tbody></table>
+</section>
+
 <section class="api-card" id="api-6">
   <h3>J-PlatPat permanent link</h3>
   <div class="meta">
@@ -287,10 +317,10 @@
 </section>
 
 
-    <h2>JPO APIs not implemented (for reference)</h2>
+    <h2>JPO APIs out of scope (for reference)</h2>
     <table class="plain">
       <thead><tr><th>Endpoint</th><th>API name</th><th>Overview</th><th>Limit / day</th></tr></thead>
-      <tbody><tr><td><code>applicant_attorney_cd/{applicant code}</code></td><td>Applicant name</td><td>Looks up a name from an applicant code</td><td>400 requests/day</td></tr><tr><td><code>applicant_attorney/{applicant name}</code></td><td>Applicant code</td><td>Looks up an applicant code from a name</td><td>400 requests/day</td></tr><tr><td><code>app_doc_cont_refusal_reason/{application number}</code></td><td>Notice of reasons for refusal</td><td>Downloads notices of reasons for refusal as a Zip file (XML). Out of scope: available through <code>get_dispatched_documents</code></td><td>200 requests/day</td></tr></tbody>
+      <tbody><tr><td><code>app_doc_cont_refusal_reason/{application number}</code></td><td>Notice of reasons for refusal</td><td>Downloads notices of reasons for refusal as a Zip file (XML). Out of scope: available through <code>get_dispatched_documents</code></td><td>200 requests/day</td></tr></tbody>
     </table>
 
     <h2>Code tables</h2>

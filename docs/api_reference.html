@@ -70,7 +70,7 @@
   <nav class="sidebar">
     <h1 style="font-size:1.1em;">patent_mcp<br>APIリファレンス</h1>
     <h4>MCPツール</h4>
-    <ul><li><a href="#api-0">特許経過情報取得</a></li><li><a href="#api-1">シンプル版特許経過情報取得</a></li><li><a href="#api-2">特許分割出願情報取得</a></li><li><a href="#api-3">特許優先基礎出願情報取得</a></li><li><a href="#api-4">特許番号参照</a></li><li><a href="#api-5">特許引用文献情報取得</a></li><li><a href="#api-13">特許登録情報取得</a></li><li><a href="#api-6">特許J-PlatPat固定アドレス取得</a></li><li><a href="#api-7">特許PCT出願の日本国内移行後の出願番号取得</a></li><li><a href="#api-11">特許申請書類（意見書・手続補正書）</a></li><li><a href="#api-12">特許発送書類（拒絶理由通知書・査定等）</a></li><li><a href="#api-9">番号正規化（APIを呼ばない）</a></li><li><a href="#api-10">APIアクセス上限の確認（APIを呼ばない）</a></li></ul>
+    <ul><li><a href="#api-0">特許経過情報取得</a></li><li><a href="#api-1">シンプル版特許経過情報取得</a></li><li><a href="#api-2">特許分割出願情報取得</a></li><li><a href="#api-3">特許優先基礎出願情報取得</a></li><li><a href="#api-4">特許番号参照</a></li><li><a href="#api-5">特許引用文献情報取得</a></li><li><a href="#api-13">特許登録情報取得</a></li><li><a href="#api-14">特許申請人氏名・名称取得</a></li><li><a href="#api-15">特許申請人コード取得</a></li><li><a href="#api-6">特許J-PlatPat固定アドレス取得</a></li><li><a href="#api-7">特許PCT出願の日本国内移行後の出願番号取得</a></li><li><a href="#api-11">特許申請書類（意見書・手続補正書）</a></li><li><a href="#api-12">特許発送書類（拒絶理由通知書・査定等）</a></li><li><a href="#api-9">番号正規化（APIを呼ばない）</a></li><li><a href="#api-10">APIアクセス上限の確認（APIを呼ばない）</a></li></ul>
     <h4>コード表</h4>
     <ul><li><a href="#table-number_type">番号種別（13件）</a></li><li><a href="#table-document_existence">書類実体有無（2件）</a></li><li><a href="#table-document_separator">書類識別（12件）</a></li><li><a href="#table-ib_document_flag">IB書類フラグ（2件）</a></li><li><a href="#table-applicant_attorney_class">出願人・代理人識別（2件）</a></li><li><a href="#table-erasure_identifier">抹消識別（コード表05310）（13件）</a></li><li><a href="#table-national_priority_law_cd">四法コード（コード表01290）（5件）</a></li><li><a href="#table-citation_type">引用種別（コード表07010）（40件）</a></li><li><a href="#table-cite_doc_classification">引用文献分類（コード表07060）（14件）</a></li><li><a href="#table-issue_date_type">年月日フラグ（コード表07080）（4件）</a></li><li><a href="#table-issue_country_cd">国県コード（コード表07070）（313件）</a></li><li><a href="#table-documentcode">中間書類コード documentCode（1455件）</a></li></ul>
   </nav>
@@ -192,6 +192,36 @@
   <table class="plain"><thead><tr><th>フィールド</th><th>説明</th><th>コード表</th></tr></thead><tbody><tr><td><code>applicationNumber / filingDate</code></td><td>出願番号／出願日（*_isoを併記）</td><td></td></tr><tr><td><code>registrationNumber / registrationDate</code></td><td>登録番号／登録日（*_isoを併記）</td><td></td></tr><tr><td><code>decisionDate</code></td><td>査定日（*_isoを併記）</td><td></td></tr><tr><td><code>appealTrialDecisiondDate</code></td><td>審決日（*_isoを併記）（綴りはAPIの定義どおり）</td><td></td></tr><tr><td><code>rightPersonInformation[].rightPersonCd / rightPersonName</code></td><td>権利者コード／権利者名</td><td></td></tr><tr><td><code>inventionTitle / numberOfClaims</code></td><td>発明の名称／請求項の数</td><td></td></tr><tr><td><code>expireDate</code></td><td>存続期間満了年月日（*_isoを併記）</td><td></td></tr><tr><td><code>nextPensionPaymentDate</code></td><td>次期年金納付期限（*_isoを併記）</td><td></td></tr><tr><td><code>lastPaymentYearly</code></td><td>最終納付年分</td><td></td></tr><tr><td><code>erasureIdentifier</code></td><td>抹消識別</td><td><a class="code-link" href="#table-erasure_identifier" data-table="erasure_identifier">ERASURE_IDENTIFIER</a></td></tr><tr><td><code>disappearanceDate</code></td><td>本権利抹消日（*_isoを併記）</td><td></td></tr><tr><td><code>updateDate</code></td><td>更新日付（*_isoを併記）</td><td></td></tr><tr><td><code>summary.rightsStatus</code></td><td>権利の状態の要約</td><td></td></tr></tbody></table>
 </section>
 
+<section class="api-card" id="api-14">
+  <h3>特許申請人氏名・名称取得</h3>
+  <div class="meta">
+    <span class="pill">MCPツール: <code>get_applicant_name</code></span>
+    <span class="pill">エンドポイント: <code>applicant_attorney_cd/{申請人コード}</code></span>
+    <span class="pill">上限: 400回/日</span>
+    <span class="pill">Phase 2</span>
+  </div>
+  <p>申請人コードから、申請人（出願人・代理人）の氏名・名称を調べる。</p>
+  <h4>引数</h4>
+  <table class="plain"><thead><tr><th>引数</th><th>説明</th></tr></thead><tbody><tr><td><code>applicant_code</code></td><td>申請人コード（9桁の数字）</td></tr><tr><td><code>force_refresh</code></td><td>True でキャッシュを使わずAPIを呼ぶ</td></tr></tbody></table>
+  <h4>返却データの主なフィールド</h4>
+  <table class="plain"><thead><tr><th>フィールド</th><th>説明</th><th>コード表</th></tr></thead><tbody><tr><td><code>applicantAttorneyName</code></td><td>申請人氏名・名称</td><td></td></tr></tbody></table>
+</section>
+
+<section class="api-card" id="api-15">
+  <h3>特許申請人コード取得</h3>
+  <div class="meta">
+    <span class="pill">MCPツール: <code>get_applicant_code</code></span>
+    <span class="pill">エンドポイント: <code>applicant_attorney/{申請人氏名・名称}</code></span>
+    <span class="pill">上限: 400回/日</span>
+    <span class="pill">Phase 2</span>
+  </div>
+  <p>申請人（出願人・代理人）の氏名・名称から、申請人コードを調べる。完全一致のみで、部分一致では検索できない。同じ氏名・名称の申請人が複数いると、複数件返ることがある。</p>
+  <h4>引数</h4>
+  <table class="plain"><thead><tr><th>引数</th><th>説明</th></tr></thead><tbody><tr><td><code>applicant_name</code></td><td>申請人の氏名・名称（登録どおりの表記。半角文字は自動で全角に変換）</td></tr><tr><td><code>force_refresh</code></td><td>True でキャッシュを使わずAPIを呼ぶ</td></tr></tbody></table>
+  <h4>返却データの主なフィールド</h4>
+  <table class="plain"><thead><tr><th>フィールド</th><th>説明</th><th>コード表</th></tr></thead><tbody><tr><td><code>applicantAttorney[]</code></td><td>申請人の配列</td><td></td></tr><tr><td><code>applicantAttorney[].applicantAttorneyCd</code></td><td>申請人コード</td><td></td></tr><tr><td><code>applicantAttorney[].name</code></td><td>申請人氏名・名称</td><td></td></tr></tbody></table>
+</section>
+
 <section class="api-card" id="api-6">
   <h3>特許J-PlatPat固定アドレス取得</h3>
   <div class="meta">
@@ -285,10 +315,10 @@
 </section>
 
 
-    <h2>特許庁APIのうち未実装のもの（参考）</h2>
+    <h2>特許庁APIのうち対象外のもの（参考）</h2>
     <table class="plain">
       <thead><tr><th>エンドポイント</th><th>API名称</th><th>概要</th><th>上限/日</th></tr></thead>
-      <tbody><tr><td><code>applicant_attorney_cd/{申請人コード}</code></td><td>特許申請人氏名・名称</td><td>申請人コードから氏名・名称を取得</td><td>400回/日</td></tr><tr><td><code>applicant_attorney/{申請人氏名・名称}</code></td><td>特許申請人コード</td><td>氏名・名称から申請人コードを取得</td><td>400回/日</td></tr><tr><td><code>app_doc_cont_refusal_reason/{出願番号}</code></td><td>特許拒絶理由通知書</td><td>拒絶理由通知書をZip（XML）でダウンロード（実装対象外。<code>get_dispatched_documents</code> で取得できる）</td><td>200回/日</td></tr></tbody>
+      <tbody><tr><td><code>app_doc_cont_refusal_reason/{出願番号}</code></td><td>特許拒絶理由通知書</td><td>拒絶理由通知書をZip（XML）でダウンロード（実装対象外。<code>get_dispatched_documents</code> で取得できる）</td><td>200回/日</td></tr></tbody>
     </table>
 
     <h2>コード表</h2>
