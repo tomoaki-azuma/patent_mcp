@@ -180,10 +180,13 @@ Phase 1 は特許経過情報取得API（`app_progress`）のみ対応。シン�
 利用にあたっては、出典元である特許庁の利用規約に従うこと。
 
 - `src/patent_mcp/data/document_codes.csv` / `document_codes.sqlite`：
-  特許庁のコード表（第Ⅲ章コード表 C0840・C0860）から抽出・整形した中間書類コード
+  特許庁のコード表（第Ⅲ章コード表 C0840・C0860、出願マスタのコード表 01640）から
+  抽出・整形した中間書類コード
 - `src/patent_mcp/codes.py` のコード表：特許情報取得APIのコード表をもとにしたもの
 - `docs/openapi/` のレスポンススキーマ、`docs/JSON項目定義.md`、`docs/api_reference.html` の
   項目定義・コード表：特許情報取得APIの仕様をもとにしたもの
+- `docs/xml_spec/` のDTD・XMLタグ構造仕様書：特許庁が公開している意見書・手続補正書の
+  資料をそのまま収録したもの
 
 ### 免責
 
