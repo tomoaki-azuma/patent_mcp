@@ -1,6 +1,6 @@
 """特許庁APIへの共通呼び出し処理（SPEC.md 5章, 7.5）。
 
-JSON系APIは `get_json`、Zip内XML系API（1-8〜1-10）は `get_zip` を使う。
+JSON系APIは `get_json`、Zip内XML系API（1-8・1-9）は `get_zip` を使う。
 認証・リトライ・残回数の反映は `_request` で共通化している。
 """
 
