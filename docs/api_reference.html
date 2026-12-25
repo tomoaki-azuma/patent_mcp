@@ -70,7 +70,7 @@
   <nav class="sidebar">
     <h1 style="font-size:1.1em;">patent_mcp<br>APIリファレンス</h1>
     <h4>MCPツール</h4>
-    <ul><li><a href="#api-0">特許経過情報取得</a></li><li><a href="#api-1">シンプル版特許経過情報取得</a></li><li><a href="#api-2">特許分割出願情報取得</a></li><li><a href="#api-3">特許優先基礎出願情報取得</a></li><li><a href="#api-4">特許番号参照</a></li><li><a href="#api-5">特許引用文献情報取得</a></li><li><a href="#api-6">特許J-PlatPat固定アドレス取得</a></li><li><a href="#api-7">特許PCT出願の日本国内移行後の出願番号取得</a></li><li><a href="#api-11">特許申請書類（意見書・手続補正書）</a><a href="#api-9">番号正規化（APIを呼ばない）</a></li><li><a href="#api-10">APIアクセス上限の確認（APIを呼ばない）</a></li></ul>
+    <ul><li><a href="#api-0">特許経過情報取得</a></li><li><a href="#api-1">シンプル版特許経過情報取得</a></li><li><a href="#api-2">特許分割出願情報取得</a></li><li><a href="#api-3">特許優先基礎出願情報取得</a></li><li><a href="#api-4">特許番号参照</a></li><li><a href="#api-5">特許引用文献情報取得</a></li><li><a href="#api-6">特許J-PlatPat固定アドレス取得</a></li><li><a href="#api-7">特許PCT出願の日本国内移行後の出願番号取得</a></li><li><a href="#api-11">特許申請書類（意見書・手続補正書）</a></li><li><a href="#api-9">番号正規化（APIを呼ばない）</a></li><li><a href="#api-10">APIアクセス上限の確認（APIを呼ばない）</a></li></ul>
     <h4>コード表</h4>
     <ul><li><a href="#table-number_type">番号種別（13件）</a></li><li><a href="#table-document_existence">書類実体有無（2件）</a></li><li><a href="#table-document_separator">書類識別（12件）</a></li><li><a href="#table-ib_document_flag">IB書類フラグ（2件）</a></li><li><a href="#table-applicant_attorney_class">出願人・代理人識別（2件）</a></li><li><a href="#table-erasure_identifier">抹消識別（コード表05310）（13件）</a></li><li><a href="#table-national_priority_law_cd">四法コード（コード表01290）（5件）</a></li><li><a href="#table-citation_type">引用種別（コード表07010）（40件）</a></li><li><a href="#table-cite_doc_classification">引用文献分類（コード表07060）（14件）</a></li><li><a href="#table-issue_date_type">年月日フラグ（コード表07080）（4件）</a></li><li><a href="#table-issue_country_cd">国県コード（コード表07070）（313件）</a></li><li><a href="#table-documentcode">中間書類コード documentCode（1455件）</a></li></ul>
   </nav>
@@ -214,11 +214,12 @@
     <span class="pill">上限: 200回/日</span>
     <span class="pill">Phase 3</span>
   </div>
-  <p>意見書・手続補正書の一覧と本文を返す。一覧の取得後は、保存済みのZipから本文を返す。</p>
+  <p>意見書・手続補正書の一覧と本文を返す。2段階で使う：①<code>document_id</code> を省略して書類一覧を取得、②一覧の <code>document_id</code> を指定して本文を取得。取得したZipはサーバーに保存し、キャッシュ期間内（既定24時間）はアクセス回数を消費しない。</p>
+  <p>本文中の <code>&lt;u&gt;</code> は下線（手続補正書では補正箇所）、<code>［画像: ファイル名］</code> は画像の位置を示す。画像自体と、住所・電話番号・納付番号等は返さない。特許庁が発送した書類（拒絶理由通知書等）は含まれない。</p>
   <h4>引数</h4>
   <table class="plain"><thead><tr><th>引数</th><th>説明</th></tr></thead><tbody><tr><td><code>application_number</code></td><td>出願番号（公開番号等は自動変換）</td></tr><tr><td><code>document_id</code></td><td>一覧で得た書類ID。省略すると書類一覧を返す</td></tr><tr><td><code>offset</code></td><td>本文の読み出し開始位置（文字数）</td></tr><tr><td><code>force_refresh</code></td><td>True で保存済みの書類を使わずAPIを呼ぶ</td></tr></tbody></table>
   <h4>返却データの主なフィールド</h4>
-  <table class="plain"><thead><tr><th>フィールド</th><th>説明</th><th>コード表</th></tr></thead><tbody><tr><td><code>documents[].document_id</code></td><td>書類ID（中間コード_書類番号）</td><td></td></tr><tr><td><code>documents[].documentCode</code></td><td>中間書類コード（*_name を併記）</td><td>C0840</td></tr><tr><td><code>documents[].submissionDate</code></td><td>提出日（*_iso を併記）</td><td></td></tr><tr><td><code>documents[].dispatchNumber</code></td><td>対応する発送番号</td><td></td></tr><tr><td><code>documents[].amendments[]</code></td><td>補正対象の書類名・項目・方法（手続補正書のみ）</td><td></td></tr><tr><td><code>documents[].images[]</code></td><td>画像ファイル名</td><td></td></tr><tr><td><code>text</code></td><td>書類の本文（document_id 指定時）</td><td></td></tr><tr><td><code>next_offset</code></td><td>続きがある場合の次の offset</td><td></td></tr></tbody></table>
+  <table class="plain"><thead><tr><th>フィールド</th><th>説明</th><th>コード表</th></tr></thead><tbody><tr><td><code>applicationNumber</code></td><td>出願番号</td><td></td></tr><tr><td><code>documents[]</code></td><td>書類一覧（<code>document_id</code> 省略時。提出日順）</td><td></td></tr><tr><td><code>documents[].document_id</code></td><td>書類ID（中間コード_書類番号。例：A53_50800695453）</td><td></td></tr><tr><td><code>documents[].documentCode</code></td><td>中間書類コード（*_nameを併記）</td><td><a class="code-link" href="#table-documentcode" data-table="documentcode">documentCode</a></td></tr><tr><td><code>documents[].documentNumber</code></td><td>書類番号</td><td></td></tr><tr><td><code>documents[].submissionDate</code></td><td>提出日（*_isoを併記）</td><td></td></tr><tr><td><code>documents[].dispatchNumber</code></td><td>対応する発送番号</td><td></td></tr><tr><td><code>documents[].applicants[] / agents[]</code></td><td>出願人名／代理人名</td><td></td></tr><tr><td><code>documents[].amendments[].document / item</code></td><td>補正対象の書類名／項目名（手続補正書のみ）</td><td></td></tr><tr><td><code>documents[].amendments[].way</code></td><td>補正方法（1 追加／2 削除／3 変更。*_nameを併記。手続補正書のみ）</td><td></td></tr><tr><td><code>documents[].claimsIncrease / claimsDecrease</code></td><td>補正により増加／減少する請求項の数（記載が無ければnull。手続補正書のみ）</td><td></td></tr><tr><td><code>documents[].textLength</code></td><td>本文の文字数</td><td></td></tr><tr><td><code>documents[].images[]</code></td><td>画像ファイル名</td><td></td></tr><tr><td><code>document</code></td><td>指定した書類の情報（<code>document_id</code> 指定時。項目は documents[] と同じ）</td><td></td></tr><tr><td><code>text</code></td><td>書類の本文（<code>document_id</code> 指定時。1回に最大3万文字）</td><td></td></tr><tr><td><code>offset / next_offset</code></td><td>今回の開始位置／続きの開始位置（続きが無ければnull）</td><td></td></tr></tbody></table>
 </section>
 
 <section class="api-card" id="api-9">
@@ -377,7 +378,7 @@
 
 <section class="code-table" id="table-documentcode">
   <h3>中間書類コード <code>documentCode</code> <span class="count">1455件</span></h3>
-  <p class="muted">対象: <code>bibliographyInformation[].documentList[].documentCode</code>（コードINDEX C0840審査／C0860登録）</p>
+  <p class="muted">対象: <code>bibliographyInformation[].documentList[].documentCode</code>、<code>documents[].documentCode</code>（コードINDEX C0840審査／C0860登録／01640出願マスタ手続書類・発送書類・庁内書類）</p>
   <input type="text" class="filter-box" placeholder="コード・書類名で絞り込み…" data-target="tbody-documentcode">
   <div class="table-scroll">
   <table class="plain code-list"><thead><tr><th>コード</th><th>書類名</th><th>区分</th><th>出典</th></tr></thead>
