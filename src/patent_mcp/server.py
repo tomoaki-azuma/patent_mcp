@@ -15,6 +15,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from .apis import (
+    applicant_attorney,
+    applicant_attorney_cd,
     app_doc_cont_opinion_amendment,
     app_doc_cont_refusal_reason_decision,
     app_progress_simple,
@@ -99,7 +101,9 @@ mcp = FastMCP(
         "get_dispatched_documents で読めます。どちらも、まず出願番号だけで"
         "書類一覧を取得し、次に document_id を指定して本文を取得してください。\n\n"
         "登録後の権利者、年金の納付状況、存続期間満了日は get_registration_info で"
-        "確認できます。"
+        "確認できます。\n\n"
+        "申請人コードから氏名・名称は get_applicant_name、氏名・名称（完全一致）から"
+        "申請人コードは get_applicant_code で調べられます。"
     ),
     auth=_build_auth(get_settings()),
     lifespan=_lifespan,
@@ -399,6 +403,77 @@ async def get_registration_info(application_number: str, force_refresh: bool = F
 
 
 @mcp.tool
+async def get_applicant_name(applicant_code: str, force_refresh: bool = False) -> dict:
+    """
+    申請人コードから、申請人（出願人・代理人）の氏名・名称を、特許庁の特許情報取得API
+    （特許申請人氏名・名称 applicant_attorney_cd）で調べる。
+
+    結果は `data.applicantAttorneyName` に入る。出願番号が分かっていて出願人・代理人を
+    知りたいだけなら、氏名とコードの両方を返す `get_patent_progress` を使う。
+
+    Args:
+        applicant_code: 申請人コード（9桁の数字。例「718000266」）。
+        force_refresh: True のとき、キャッシュを使わず API を呼び出す。
+
+    Returns:
+        ok, found, input（変換前後の値）, data, quota（残回数）,
+        source（api/cache）, warnings, message を含む dict。
+        特定の案件の情報ではないため、jplatpat_url は常に null。
+
+    Notes:
+        - 1日のアクセス上限：400回（事務所全体で共有、他APIとは別カウント）。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_applicant_name: %s (force_refresh=%s)", caller, applicant_code, force_refresh
+    )
+    return await applicant_attorney_cd.fetch_applicant_name(
+        client=_state["client"],
+        quota=_state["quota"],
+        applicant_code=applicant_code,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
+async def get_applicant_code(applicant_name: str, force_refresh: bool = False) -> dict:
+    """
+    申請人（出願人・代理人）の氏名・名称から、申請人コードを、特許庁の特許情報取得API
+    （特許申請人コード applicant_attorney）で調べる。
+
+    結果は `data.applicantAttorney`（`applicantAttorneyCd` 申請人コードと `name` 氏名・名称の
+    配列）に入る。同じ氏名・名称の申請人が複数いると、複数件返ることがある。その場合は
+    どれが目的の申請人かを決めつけず、候補として示すこと。
+
+    検索は完全一致のみで、部分一致やあいまい検索はできない。「株式会社」等も含めた正式な
+    名称を指定する。半角文字は自動で全角に変換する。この申請人の出願の一覧を取得する
+    機能はない。
+
+    Args:
+        applicant_name: 申請人の氏名・名称（例「特許庁長官」）。
+        force_refresh: True のとき、キャッシュを使わず API を呼び出す。
+
+    Returns:
+        ok, found, input（変換前後の値）, data, quota（残回数）,
+        source（api/cache）, warnings, message を含む dict。
+        特定の案件の情報ではないため、jplatpat_url は常に null。
+
+    Notes:
+        - 1日のアクセス上限：400回（事務所全体で共有、他APIとは別カウント）。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_applicant_code: %s (force_refresh=%s)", caller, applicant_name, force_refresh
+    )
+    return await applicant_attorney.fetch_applicant_code(
+        client=_state["client"],
+        quota=_state["quota"],
+        applicant_name=applicant_name,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
 async def get_jpp_fixed_address(application_number: str, force_refresh: bool = False) -> dict:
     """
     特許出願のJ-PlatPat（特許情報プラットフォーム）固定アドレスを、特許庁の
@@ -649,6 +724,8 @@ async def get_api_quota_status() -> dict:
         app_doc_cont_opinion_amendment.API_NAME,
         app_doc_cont_refusal_reason_decision.API_NAME,
         registration_info.API_NAME,
+        applicant_attorney_cd.API_NAME,
+        applicant_attorney.API_NAME,
     ]
     apis = {}
     for api_name in api_names:
