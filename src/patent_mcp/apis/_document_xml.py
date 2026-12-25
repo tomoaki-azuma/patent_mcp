@@ -1,4 +1,5 @@
-"""書類Zip（1-8 特許申請書類）内XMLの解析と本文テキスト化（SPEC.md 3.15）。
+"""書類Zip（1-8 特許申請書類・1-9 特許発送書類）内XMLの解析と本文テキスト化
+（SPEC.md 3.15, 3.16）。
 
 Zipはメモリ上で読み、ディスクには展開しない。タグは名前空間を除いたローカル名で
 照合する。仕様書・DTDは `docs/xml_spec/` を参照。
@@ -22,8 +23,9 @@ logger = logging.getLogger(__name__)
 #: 展開後の合計サイズの上限（異常に大きいZipでメモリを使い切らないため）
 MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
 
-_IMAGE_EXTENSIONS = (".tif", ".tiff", ".jpg", ".jpeg", ".gif", ".png", ".bmp")
 _FOLDER_RE = re.compile(r"(?P<code>[A-Z][0-9A-Z]+)_(?P<number>[0-9A-Za-z]+)")
+#: 発送書類のファイル名（例 `06108061091-jpntce.xml`）
+_NOTICE_FILE_RE = re.compile(r"(?P<number>[0-9A-Za-z]+)-jpntce")
 _XML_DECLARATION_RE = re.compile(rb"^\s*<\?xml[^>]*?\?>")
 _ENCODING_RE = re.compile(rb"""encoding\s*=\s*["']([A-Za-z0-9._-]+)["']""")
 
@@ -36,6 +38,24 @@ _AMENDED_DOCUMENTS = {
     "claims": "特許請求の範囲",
     "drawings": "図面",
     "abstract": "要約書",
+}
+
+#: 特許査定の固有項目（査定固有部・参考情報）。有無を示す要素と、一覧の要素の見出し
+_DECISION_FLAGS = {
+    "exist-of-reference-doc": "参考文献",
+    "patent-law-section30": "特許法第30条適用",
+    "change-flag-invention-title": "発明の名称の変更",
+}
+_DECISION_LISTS = {
+    "ipc-article": "国際特許分類",
+    "classification-article": "併記特許分類",
+    "fi-article": "FI",
+    "deposit-article": "菌寄託",
+    "parent-application-article": "原出願",
+    "field-of-search-article": "調査分野",
+    "patent-reference-article": "参考特許文献",
+    "reference-books-article": "参考図書雑誌",
+    "exceptions-to-lack-of-novelty-art": "新規性喪失の例外",
 }
 
 #: 本文の前に見出しを付ける要素
@@ -85,6 +105,7 @@ _BLOCKS = {
     "p", "heading", "li", "dt", "dd", "row", "claim-text", "invention-title",
     "opinion-contents-article", "amendment-group", "contents-of-amendment",
     "list-group", "dtext", "document-name",
+    "conclusion-part-article", "drafting-body", "administrative-appeal-sentence",
     *_HEADINGS, *_NUMBERED,
 }  # fmt: skip
 
@@ -124,8 +145,12 @@ class ParsedDocument:
 
 
 def _local(name: object) -> str:
-    """`{namespace}tag` からローカル名を取り出す（コメント等は空文字）。"""
-    return name.rsplit("}", 1)[-1] if isinstance(name, str) else ""
+    """`{namespace}tag` からローカル名を取り出す（コメント等は空文字）。
+
+    発送書類のVer1.1（2021年以降）は、Ver1.0と同じ構造でタグ名の末尾に `-rn` が付く。
+    両方を同じ処理で読めるよう、ここで取り除く。
+    """
+    return name.rsplit("}", 1)[-1].removesuffix("-rn") if isinstance(name, str) else ""
 
 
 def _attr(el: ET.Element, name: str) -> str:
@@ -312,8 +337,107 @@ def _build_info(document_id: str, folder: str, root: ET.Element, body: ET.Elemen
     return info
 
 
-def _parse_document(document_id: str, folder: str, raw: bytes) -> ParsedDocument:
+# --- 発送書類（拒絶理由通知書・特許査定・拒絶査定・補正の却下の決定） ---
+
+
+def _flag(el: ET.Element | None) -> bool | None:
+    return {"true": True, "false": False}.get(_attr(el, "true-or-false")) if el is not None else None
+
+
+def _list_line(el: ET.Element) -> str:
+    """一覧の1項目を1行にする。文章（p）を含む場合は改行・下線等を保つ。"""
+    if _iter(el, "p"):
+        parts = [_tidy(_render(child)) for child in el]
+    else:
+        parts = [text.strip() for text in el.itertext()]
+    return " ".join(p for p in parts if p)
+
+
+def _render_decision(el: ET.Element) -> str:
+    """特許査定の査定固有部（final-decision-group）・参考情報（final-decision-memo）。"""
+    lines: list[str] = []
+    for child in el:
+        tag = _local(child.tag)
+        if tag == "final-decision-bibliog":  # 出願番号の再掲のみ
+            continue
+        if tag == "final-decision-body":
+            lines.append(_render_decision(child))
+        elif tag == "document-name":
+            lines.append(f"【{''.join(child.itertext()).strip()}】")
+        elif tag == "kind-of-application":
+            lines.append(f"【出願種別】{''.join(child.itertext()).strip()}")
+        elif tag in _DECISION_FLAGS:
+            value = {True: "有", False: "無"}.get(_flag(child), "不明")
+            lines.append(f"【{_DECISION_FLAGS[tag]}】{value}")
+        elif tag in _DECISION_LISTS:
+            items = [line for item in child if (line := _list_line(item))]
+            if items:
+                lines.append("\n".join([f"【{_DECISION_LISTS[tag]}】", *items]))
+        else:
+            lines.append(_render(child))
+    return "\n".join(lines)
+
+
+def _render_notice(body: ET.Element) -> str:
+    parts: list[str] = []
+    for child in body:
+        tag = _local(child.tag)
+        if tag in {"document-name", "bibliog-in-ntc-pat-exam", "kind-of-application"}:
+            continue  # 一覧の項目として返す
+        if tag == "footer-article":  # 決裁欄は返さず、教示文だけを残す
+            sentence = _find(child, "administrative-appeal-sentence")
+            parts.append(_render(sentence) if sentence is not None else "")
+        elif tag in {"final-decision-group", "final-decision-memo"}:
+            parts.append(f"\n{_render_decision(child)}\n")
+        else:
+            parts.append(_render(child))
+    return _tidy("".join(parts))
+
+
+def _parse_notice(document_id: str, number: str, body: ET.Element) -> tuple[dict, str]:
+    match = re.search(r"-(a[0-9]+)$", _local(body.tag))
+    code = match[1].upper() if match else ""
+    bibliography = _find(body, "bibliog-in-ntc-pat-exam")
+    if bibliography is None:
+        bibliography = ET.Element("bibliog-in-ntc-pat-exam")
+    addressees = [
+        name
+        for e in bibliography
+        if _local(e.tag) == "addressed-to-person-group"
+        and (name := _find_text(e, "addressbook", "name"))
+    ]
+    article_group = _find(bibliography, "article-group")
+    info = {
+        "document_id": document_id,
+        "documentCode": code,
+        "documentCode_name": _find_text(body, "document-name") or get_document_code_name(code),
+        "documentNumber": number,
+        "draftingDate": _find_text(bibliography, "drafting-date", "date"),
+        "examiner": _find_text(bibliography, "draft-person-group", "name"),
+        "addressees": addressees,
+        "articles": [
+            text
+            for e in (article_group if article_group is not None else [])
+            if (text := "".join(e.itertext()).strip())
+        ],
+        "reconsiderationBeforeAppeal": _flag(_find(body, "reconsideration-before-appeal")),
+    }
+    if code == "A01":
+        info["inventionTitle"] = _find_text(bibliography, "invention-title")
+        info["numberOfClaims"] = _to_int(_find_text(bibliography, "number-of-claim"))
+    return info, _render_notice(body)
+
+
+def _parse_document(document_id: str, folder: str, stem: str, raw: bytes) -> ParsedDocument:
     root, warnings = parse_xml(raw)
+    images = sorted({posixpath.basename(_attr(e, "file")) for e in _iter(root, "img")} - {""})
+    if _local(root.tag) == "notice-pat-exam":
+        notice = next((c for c in root if _local(c.tag)), root)
+        match = _NOTICE_FILE_RE.fullmatch(stem)
+        info, text = _parse_notice(document_id, match["number"] if match else "", notice)
+        info.update(textLength=len(text), images=images)
+        return ParsedDocument(document_id=document_id, info=info, text=text, warnings=warnings)
+
     # ルート（pat-rspns / pat-amnd）直下の書類要素（response-a53 / amendment-a523 等）
     body = next((c for c in root if _local(c.tag)), root)
     if _find(body, "document-code") is None and _find(root, "document-code") is not None:
@@ -322,7 +446,7 @@ def _parse_document(document_id: str, folder: str, raw: bytes) -> ParsedDocument
         "".join(_render(child) for child in body if _local(child.tag) not in _METADATA_TAGS)
     )
     info = _build_info(document_id, folder, root, body)
-    info["textLength"] = len(text)
+    info.update(textLength=len(text), images=images)
     return ParsedDocument(document_id=document_id, info=info, text=text, warnings=warnings)
 
 
@@ -340,10 +464,11 @@ def open_zip(content: bytes) -> zipfile.ZipFile:
 
 
 def parse_document_zip(content: bytes) -> tuple[list[ParsedDocument], list[str]]:
-    """Zip内の全XMLを解析し、提出日順に返す。
+    """Zip内の全XMLを解析し、提出日（発送書類は起案日）の順に返す。
 
-    フォルダ名は「中間コード_書類番号」（例 `A53_50800695453`）で、これを `document_id` に
-    使う。1フォルダにXMLが複数ある場合はファイル名も付ける。解析できない書類があっても
+    `document_id` は、申請書類ではフォルダ名の「中間コード_書類番号」（例 `A53_50800695453`）、
+    発送書類ではファイル名の書類番号（例 `06108061091`）を使う。どちらの形にも合わず
+    1フォルダにXMLが複数ある場合は、フォルダ名とファイル名をつなげる。解析できない書類があっても
     残りは返し、その旨を警告に含める。
     """
     documents: list[ParsedDocument] = []
@@ -356,24 +481,26 @@ def parse_document_zip(content: bytes) -> tuple[list[ParsedDocument], list[str]]
             folder = posixpath.basename(directory)
             stem = posixpath.splitext(posixpath.basename(name))[0]
             siblings = [n for n in xml_names if posixpath.dirname(n) == directory]
-            if not folder:
+            if notice := _NOTICE_FILE_RE.fullmatch(stem):
+                document_id = notice["number"]
+            elif not folder:
                 document_id = stem
             elif len(siblings) == 1:
                 document_id = folder
             else:
                 document_id = f"{folder}/{stem}"
             try:
-                document = _parse_document(document_id, folder, archive.read(name))
+                document = _parse_document(document_id, folder, stem, archive.read(name))
             except (ET.ParseError, ValueError, zipfile.BadZipFile) as exc:
                 logger.warning("書類XMLを解析できませんでした: %s (%s)", name, exc)
                 warnings.append(f"書類 {document_id} を解析できなかったため、一覧から除きました。")
                 continue
-            document.info["images"] = sorted(
-                posixpath.basename(n)
-                for n in names
-                if posixpath.dirname(n) == directory and n.lower().endswith(_IMAGE_EXTENSIONS)
-            )
             documents.append(document)
             warnings.extend(f"{document_id}：{w}" for w in document.warnings)
-    documents.sort(key=lambda d: (d.info["submissionDate"], d.document_id))
+    documents.sort(
+        key=lambda d: (
+            d.info.get("submissionDate") or d.info.get("draftingDate") or "",
+            d.document_id,
+        )
+    )
     return documents, warnings

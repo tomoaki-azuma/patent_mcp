@@ -4,7 +4,7 @@
 Phase 1 では特許庁（JPO）「特許情報取得API」の国内特許情報取得API（特許出願に関する情報）を、
 事務所内 Claude Desktop / Claude Code から利用できるようにする。他国特許庁のAPI対応は今後追加予定。
 
-実装済みのツールは以下の11個。
+実装済みのツールは以下の12個。
 
 - `get_patent_progress`：特許経過情報取得API（`app_progress`。Phase 1）
 - `get_patent_progress_simple`：シンプル版特許経過情報取得API（`app_progress_simple`。Phase 2）。
@@ -26,6 +26,9 @@ Phase 1 では特許庁（JPO）「特許情報取得API」の国内特許情報
 - `get_application_documents`：特許申請書類取得API（`app_doc_cont_opinion_amendment`。Phase 3）。
   意見書・手続補正書の一覧と本文を返す（1日の上限は200回）。取得したZipは `FILES_DIR`
   （既定 `/data/files`）に保存される。自動削除はしない
+- `get_dispatched_documents`：特許発送書類取得API（`app_doc_cont_refusal_reason_decision`。Phase 3）。
+  拒絶理由通知書・特許査定・拒絶査定・補正の却下の決定の一覧と本文を返す（1日の上限は200回）。
+  保存先は `get_application_documents` と同じ
 - `normalize_patent_number`：出願番号等の正規化（API呼び出しなし）
 - `get_api_quota_status`：アクセス上限・残回数の確認（API呼び出しなし）
 
@@ -158,7 +161,7 @@ uv run patent_mcp
 
 Phase 1 は特許経過情報取得API（`app_progress`）のみ対応。シンプル版特許経過情報、
 特許分割出願情報などのJSON系APIはPhase 2、Zip内XML系APIはPhase 3で対応する
-（特許申請書類は実装済み。特許発送書類・特許拒絶理由通知書は未着手）（`docs/SPEC.md` 11章）。着手順はユーザーの指示を待つ。
+（特許申請書類・特許発送書類は実装済み。特許拒絶理由通知書は未着手）（`docs/SPEC.md` 11章）。着手順はユーザーの指示を待つ。
 
 ---
 

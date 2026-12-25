@@ -16,6 +16,7 @@ from starlette.responses import JSONResponse
 
 from .apis import (
     app_doc_cont_opinion_amendment,
+    app_doc_cont_refusal_reason_decision,
     app_progress_simple,
     case_number_reference,
     cite_doc_info,
@@ -92,7 +93,9 @@ mcp = FastMCP(
         "URL案内のためだけに get_jpp_fixed_address を別途呼ぶ必要はありません。"
         "回答する際は、`message`の文言ではなく返却値の`jplatpat_url`キーの値を"
         "確認し、nullでなければその案件のURLとしてそのまま案内してください。\n\n"
-        "意見書・手続補正書の内容は get_application_documents で読めます。まず出願番号だけで"
+        "出願人が提出した意見書・手続補正書の内容は get_application_documents、特許庁が"
+        "発送した拒絶理由通知書・特許査定・拒絶査定・補正の却下の決定の内容は "
+        "get_dispatched_documents で読めます。どちらも、まず出願番号だけで"
         "書類一覧を取得し、次に document_id を指定して本文を取得してください。"
     ),
     auth=_build_auth(get_settings()),
@@ -448,7 +451,8 @@ async def get_application_documents(
 
     本文中の `<u>` は下線で、手続補正書では補正箇所を示す。画像（図面・数式等）は
     「［画像: ファイル名］」として位置だけを示し、画像自体は返さない。住所・電話番号・
-    納付番号は返さない。拒絶理由通知書や査定など、特許庁が発送した書類は含まれない。
+    納付番号は返さない。拒絶理由通知書や査定など、特許庁が発送した書類は
+    `get_dispatched_documents` で取得する。
 
     Args:
         application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける。
@@ -475,6 +479,65 @@ async def get_application_documents(
         force_refresh,
     )
     return await app_doc_cont_opinion_amendment.fetch_application_documents(
+        client=_state["client"],
+        quota=_state["quota"],
+        files_dir=_state["settings"].files_dir,
+        application_number=application_number,
+        document_id=document_id,
+        offset=offset,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
+async def get_dispatched_documents(
+    application_number: str,
+    document_id: str | None = None,
+    offset: int = 0,
+    force_refresh: bool = False,
+) -> dict:
+    """
+    特許庁が発送した審査書類（拒絶理由通知書・特許査定・拒絶査定・補正の却下の決定）の
+    中身を、特許庁の特許情報取得API（特許発送書類 app_doc_cont_refusal_reason_decision）
+    から取得する。拒絶の理由、引用文献の指摘、査定の内容などを確認できる。
+
+    2段階で使う：
+    1. `document_id` を省略すると書類一覧（`data.documents`）を返す。各書類の種別、起案日、
+       審査官名、宛先、適用条文、前置審査かどうか、本文の文字数、画像ファイル名、特許査定
+       では発明の名称と請求項の数が分かる。
+    2. 一覧の `document_id` を指定すると、その書類の本文（`data.text`）を返す。
+    2回目以降は保存済みの書類を使うため、キャッシュ期間内はAPIのアクセス回数を消費しない。
+
+    `draftingDate` は起案日で、発送日ではない。応答期限の計算に使う発送日は、
+    `get_patent_progress` の書類一覧（`legalDate`）で確認する。画像は「［画像: ファイル名］」
+    として位置だけを示し、画像自体は返さない。出願人が提出した意見書・手続補正書は
+    `get_application_documents` で取得する。
+
+    Args:
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける。
+            公開番号・公表番号を渡した場合の自動変換も`get_patent_progress`と同様）。
+        document_id: 一覧で得た書類ID（例「06108061091」）。省略すると一覧を返す。
+        offset: 本文の読み出し開始位置（文字数）。本文は1回に最大3万文字で、続きが
+            あれば `data.next_offset` に次の値が入る。
+        force_refresh: True のとき、保存済みの書類を使わず API を呼び出す。
+
+    Returns:
+        ok, found, input（正規化前後の番号）, data, quota（残回数）,
+        source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
+
+    Notes:
+        - 1日のアクセス上限：200回（事務所全体で共有、他APIとは別カウント）。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_dispatched_documents: %s document_id=%s (force_refresh=%s)",
+        caller,
+        application_number,
+        document_id,
+        force_refresh,
+    )
+    return await app_doc_cont_refusal_reason_decision.fetch_dispatched_documents(
         client=_state["client"],
         quota=_state["quota"],
         files_dir=_state["settings"].files_dir,
@@ -537,6 +600,7 @@ async def get_api_quota_status() -> dict:
         jpp_fixed_address.API_NAME,
         pct_national_phase_application_number.API_NAME,
         app_doc_cont_opinion_amendment.API_NAME,
+        app_doc_cont_refusal_reason_decision.API_NAME,
     ]
     apis = {}
     for api_name in api_names:
