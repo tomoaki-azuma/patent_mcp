@@ -34,7 +34,7 @@
 
 ```
 [各PC: Claude Desktop] --(mcp-remote / Streamable HTTP, Bearer認証)--> 
-[LAN内 Ubuntu: Docker コンテナ (FastMCP, :8000/mcp)] --(HTTPS, Bearer access_token)--> 
+[MCPサーバー: Docker コンテナ (FastMCP, :8000/mcp)] --(HTTPS, Bearer access_token)--> 
 [特許庁 API https://ip-data.jpo.go.jp/api/patent/v1/...]
 ```
 
@@ -44,9 +44,9 @@
 | MCPフレームワーク | FastMCP（最新安定版。バージョンを `pyproject.toml` で固定） |
 | HTTPクライアント | httpx（async） |
 | トランスポート | Streamable HTTP（`/mcp`） |
-| 実行環境 | LAN内 Ubuntu 上の Docker（docker compose） |
+| 実行環境 | Docker（docker compose） |
 | パッケージ管理 | uv |
-| 秘密情報 | Ubuntu 上の `.env` のみに置く。イメージ・リポジトリには含めない |
+| 秘密情報 | MCPサーバーを動かすPCの `.env` のみに置く。イメージ・リポジトリには含めない |
 | クライアント | Claude Desktop（`mcp-remote` 経由でHTTP接続）、Claude Code（`--transport http`） |
 
 ### 2.1 ディレクトリ構成
@@ -830,7 +830,7 @@ get_application_documents(application_number, document_id=None, offset=0, force_
 8. [ ] `client.py`（共通呼び出し、リトライ、残回数の反映）
 9. [ ] `apis/patent_progress.py` と `server.py`（3つのツール）
 10. [ ] テスト：httpx の通信をモック（respx）して、正常（3.7 の Swagger サンプルを元にしたフィクスチャ）、HTTP 200＋107、**HTTP 200＋203**、HTTP 401＋210→再取得、HTTP 429＋303、HTTP 500＋999、HTTP 504＋302、通信エラーを確認
-11. [ ] Dockerfile と docker-compose.yml、Ubuntu での起動手順を README に書く
+11. [ ] Dockerfile と docker-compose.yml、起動手順を README に書く
 12. [ ] 実際の API で1件だけ疎通確認（**ユーザーの了承を得てから**。回数を消費するため）
 13. [ ] Claude Desktop からの接続手順を README に書く
 
@@ -868,7 +868,7 @@ QUOTA_WARN_RATIO=0.1
 - `.env` は `env_file` で渡す。**`ENV` や `ARG` で秘密情報を渡さない。** `.dockerignore` に `.env` を入れる。
 - `/data` を名前付きボリュームにする（残回数・キャッシュを永続化）。
 - `restart: unless-stopped`、healthcheck を設定する。
-- ポートは LAN 内のみに公開する（Ubuntu の ufw で事務所のサブネットに限定する手順を README に書く）。
+- ポートは LAN 内のみに公開する（接続元を制限する必要があることを README に書く）。
 
 ### 9.3 LAN内クライアントの認証
 
@@ -883,7 +883,7 @@ QUOTA_WARN_RATIO=0.1
   "mcpServers": {
     "jpo-patent": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "http://<ubuntu-ip>:8000/mcp",
+      "args": ["-y", "mcp-remote", "http://<server-ip>:8000/mcp",
                "--header", "Authorization: Bearer ${MCP_TOKEN}"],
       "env": {"MCP_TOKEN": "<各自に発行したトークン>"}
     }

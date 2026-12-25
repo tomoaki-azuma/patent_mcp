@@ -44,9 +44,9 @@ MCP サーバーに接続できなくなる（401 Unauthorized）ことを確認
 
 ## 2. 開発・実行環境
 
-- パッケージ管理は `uv`（SPEC.md通り）。公式インストーラでこのマシンにインストール済み（2026-12-08、ユーザー了承済み）。
+- パッケージ管理は `uv`（SPEC.md通り）。公式インストーラで導入する。
 - Python 3.12.16 を `uv python install` で導入し、`.python-version` で固定。
-- このマシン（`/home/tomoro/dev/patent_mcp`。リネーム前は `/home/tomoro/dev/jpo-patent-mcp`）はSPEC.md 2章の「LAN内Ubuntu本番ホスト」である（ユーザー確認済み）。そのため Phase 1 では docker compose の起動・ポート8000での動作確認までこの場で行う。
+- 特定のPCやOSで動かすことを前提にしない（2026-12-25、ユーザー判断により変更。以前はLAN内の特定のサーバーを前提としていた）。Docker（docker compose）が動く環境であればよい。
 
 ---
 

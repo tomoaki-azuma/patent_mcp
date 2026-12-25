@@ -34,7 +34,7 @@ Phase 1 では特許庁（JPO）「特許情報取得API」の国内特許情報
 
 ---
 
-## 1. Ubuntu（LAN内サーバー）での起動手順
+## 1. 起動手順
 
 ### 1.1 事前準備
 
@@ -71,20 +71,13 @@ docker compose logs -f
 ```
 
 - データ（アクセス回数・キャッシュ）は名前付きボリューム `patent_mcp_data`（コンテナ内 `/data`）に保存される。
-- ヘルスチェック：`http://<ubuntu-ip>:8000/health`（MCP認証を経由しない）。
+- ヘルスチェック：`http://<server-ip>:8000/health`（MCP認証を経由しない）。
 - 再起動方針：`restart: unless-stopped`。
 
-### 1.3 ファイアウォール（ufw）
+### 1.3 接続元の制限
 
-MCPサーバーのポート（既定8000）は、事務所のサブネットからのみアクセスできるように制限する。
-
-```bash
-# 例：事務所のサブネットが 192.168.10.0/24 の場合
-sudo ufw allow from 192.168.10.0/24 to any port 8000 proto tcp
-sudo ufw deny 8000/tcp
-```
-
-実際のサブネットに合わせて変更すること。Phase 1 はLAN内のHTTPのみ対応。HTTPS化（Caddy等の
+標準の設定では、ポート8000はネットワーク内のほかのPCからも接続できる。事務所のネットワーク
+以外から接続できないように、MCPサーバーを動かすPCのファイアウォール等で制限すること。Phase 1 はLAN内のHTTPのみ対応。HTTPS化（Caddy等の
 リバースプロキシ）はPhase 2で検討する。
 
 ---
@@ -99,7 +92,7 @@ sudo ufw deny 8000/tcp
     "patent-mcp": {
       "command": "npx",
       "args": [
-        "-y", "mcp-remote", "http://<ubuntu-ip>:8000/mcp",
+        "-y", "mcp-remote", "http://<server-ip>:8000/mcp",
         "--header", "Authorization: Bearer ${MCP_TOKEN}",
         "--allow-http"
       ],
@@ -109,7 +102,8 @@ sudo ufw deny 8000/tcp
 }
 ```
 
-- `<ubuntu-ip>` はLAN内のUbuntuホストのIPアドレスに置き換える。
+- `<server-ip>` はMCPサーバーを動かしているPCのIPアドレスに置き換える
+  （同じPCから接続する場合は `localhost`）。
 - `--allow-http` はHTTP（非TLS）接続を許可するフラグ。`mcp-remote` の最新版で
   引数が変わっている場合があるため、`npx -y mcp-remote --help` で確認すること。
 - `MCP_AUTH_TOKENS` を空にして認証なしで運用している場合は `--header` 行を削除してよい
@@ -118,7 +112,7 @@ sudo ufw deny 8000/tcp
 ## 3. Claude Code からの接続
 
 ```bash
-claude mcp add --transport http patent-mcp http://<ubuntu-ip>:8000/mcp \
+claude mcp add --transport http patent-mcp http://<server-ip>:8000/mcp \
   --header "Authorization: Bearer <自分に発行されたトークン>"
 ```
 
