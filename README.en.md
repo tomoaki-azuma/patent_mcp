@@ -210,6 +210,8 @@ License. When using them, follow the terms of use of the JPO, which is the sourc
 - DTDs and XML tag specifications in `docs/xml_spec/`: unmodified copies of materials published by
   the JPO for written opinions, written amendments, and dispatched documents (notices of reasons for
   refusal, decisions, and so on)
+- PDF files directly under `docs/` (API list and master code tables): unmodified copies of JPO
+  materials
 
 ### Disclaimer
 

@@ -10,5 +10,5 @@ __pycache__/
 dist/
 *.egg-info/
 .claude/settings.local.json
-docs/*.pdf
+docs/4-01コード表.pdf
 .DS_Store
