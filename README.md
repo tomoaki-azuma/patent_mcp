@@ -1,5 +1,7 @@
 # patent_mcp
 
+日本語 | [English](README.en.md)
+
 各国特許庁の特許情報取得APIをMCPツールとして提供するサーバー。
 Phase 1 では特許庁（JPO）「特許情報取得API」の国内特許情報取得API（特許出願に関する情報）を、
 事務所内 Claude Desktop / Claude Code から利用できるようにする。他国特許庁のAPI対応は今後追加予定。
@@ -33,7 +35,9 @@ Phase 1 では特許庁（JPO）「特許情報取得API」の国内特許情報
 - `get_api_quota_status`：アクセス上限・残回数の確認（API呼び出しなし）
 
 詳細な仕様は [`docs/SPEC.md`](docs/SPEC.md)、仕様と異なる判断・未確定事項の記録は
-[`docs/DECISIONS.md`](docs/DECISIONS.md) を参照。
+[`docs/DECISIONS.md`](docs/DECISIONS.md) を参照。ツール・返却項目・コード表の一覧は
+[`docs/api_reference.html`](docs/api_reference.html)（[英語版](docs/api_reference.en.html)）にある
+（ダウンロードしてブラウザで開く）。
 
 ---
 
@@ -180,10 +184,10 @@ Phase 1 は特許経過情報取得API（`app_progress`）のみ対応。シン�
   特許庁のコード表（第Ⅲ章コード表 C0840・C0860、出願マスタのコード表 01640）から
   抽出・整形した中間書類コード
 - `src/patent_mcp/codes.py` のコード表：特許情報取得APIのコード表をもとにしたもの
-- `docs/openapi/` のレスポンススキーマ、`docs/JSON項目定義.md`、`docs/api_reference.html` の
+- `docs/openapi/` のレスポンススキーマ、`docs/JSON項目定義.md`、`docs/api_reference.html`（英語版を含む）の
   項目定義・コード表：特許情報取得APIの仕様をもとにしたもの
-- `docs/xml_spec/` のDTD・XMLタグ構造仕様書：特許庁が公開している意見書・手続補正書の
-  資料をそのまま収録したもの
+- `docs/xml_spec/` のDTD・XMLタグ構造仕様書：特許庁が公開している意見書・手続補正書・
+  発送書類（拒絶理由通知書、査定等）の資料をそのまま収録したもの
 
 ### 免責
 
