@@ -272,7 +272,7 @@
     <h2>特許庁APIのうち未実装のもの（参考）</h2>
     <table class="plain">
       <thead><tr><th>エンドポイント</th><th>API名称</th><th>概要</th><th>上限/日</th></tr></thead>
-      <tbody><tr><td><code>applicant_attorney_cd/{申請人コード}</code></td><td>特許申請人氏名・名称</td><td>申請人コードから氏名・名称を取得</td><td>400回/日</td></tr><tr><td><code>applicant_attorney/{申請人氏名・名称}</code></td><td>特許申請人コード</td><td>氏名・名称から申請人コードを取得</td><td>400回/日</td></tr><tr><td><code>app_doc_cont_refusal_reason/{出願番号}</code></td><td>特許拒絶理由通知書</td><td>拒絶理由通知書をZip（XML）でダウンロード</td><td>200回/日</td></tr><tr><td><code>registration_info/{出願番号}</code></td><td>特許登録情報</td><td>登録番号・登録日・査定日・権利者情報・年金納付期限等を取得</td><td>400回/日</td></tr></tbody>
+      <tbody><tr><td><code>applicant_attorney_cd/{申請人コード}</code></td><td>特許申請人氏名・名称</td><td>申請人コードから氏名・名称を取得</td><td>400回/日</td></tr><tr><td><code>applicant_attorney/{申請人氏名・名称}</code></td><td>特許申請人コード</td><td>氏名・名称から申請人コードを取得</td><td>400回/日</td></tr><tr><td><code>app_doc_cont_refusal_reason/{出願番号}</code></td><td>特許拒絶理由通知書</td><td>拒絶理由通知書をZip（XML）でダウンロード（実装対象外。<code>get_dispatched_documents</code> で取得できる）</td><td>200回/日</td></tr><tr><td><code>registration_info/{出願番号}</code></td><td>特許登録情報</td><td>登録番号・登録日・査定日・権利者情報・年金納付期限等を取得</td><td>400回/日</td></tr></tbody>
     </table>
 
     <h2>コード表</h2>

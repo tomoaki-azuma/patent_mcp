@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     quota_db_path: str = "/data/quota.db"
-    #: Zip系API（1-8〜1-10）で取得した原本Zipの保存先
+    #: Zip系API（1-8・1-9）で取得した原本Zipの保存先
     files_dir: str = "/data/files"
     cache_ttl_hours: int = 24
     quota_warn_ratio: float = 0.1

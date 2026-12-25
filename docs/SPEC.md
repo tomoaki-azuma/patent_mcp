@@ -24,7 +24,7 @@
 
 特許庁「特許情報取得API」のうち **国内特許情報取得API（特許出願に関する情報）** を MCP ツールとして提供し、事務所内の Claude Desktop から出願経過等を照会できるようにする。
 
-- 対象：特許（1-1〜1-14）のみ。意匠・商標・OPD は対象外。
+- 対象：特許（1-1〜1-14。ただし 1-10 特許拒絶理由通知書取得APIを除く）のみ。意匠・商標・OPD は対象外。
 - Phase 1：**特許経過情報取得API `app_progress/{出願番号}`** のみ実装。
 - 以降のAPIはユーザーが順次指定する。
 
@@ -184,7 +184,7 @@ patent_mcp/
 | 1-7 | 特許番号参照 | 100 | JSON | 2 |
 | 1-8 | 特許申請書類 | 200 | XML（Zip内） | 3 |
 | 1-9 | 特許発送書類 | 200 | XML（Zip内） | 3 |
-| 1-10 | 特許拒絶理由通知書 | 200 | XML（Zip内） | 3 |
+| 1-10 | 特許拒絶理由通知書 | 200 | XML（Zip内） | 対象外 |
 | 1-11 | 特許引用文献情報 | 100 | JSON | 2 |
 | 1-12 | 特許登録情報 | 400 | JSON | 2 |
 | 1-13 | 特許J-PlatPat固定アドレス取得 | 400 | JSON | 2 |
@@ -205,7 +205,7 @@ patent_mcp/
 | `case_number_reference/{種別}/{案件番号}` | 種別 `application`／`publication`／`registration`。出願番号・公開/公表番号は10桁（西暦4桁＋0埋め）、登録番号は7桁（コード表01680） |
 | `app_doc_cont_opinion_amendment/{出願番号}` | 出願番号（Zip内XML） |
 | `app_doc_cont_refusal_reason_decision/{出願番号}` | 出願番号（Zip内XML） |
-| `app_doc_cont_refusal_reason/{出願番号}` | 出願番号（Zip内XML） |
+| `app_doc_cont_refusal_reason/{出願番号}` | 出願番号（Zip内XML）。**対象外**（`docs/DECISIONS.md` 19章） |
 | `cite_doc_info/{出願番号}` | 出願番号 |
 | `registration_info/{出願番号}` | 出願番号 |
 | `jpp_fixed_address/{出願番号}` | 出願番号 |
@@ -945,7 +945,7 @@ QUOTA_WARN_RATIO=0.1
 ## 11. Phase 2 以降（参考。着手はユーザーの指示を待つ）
 
 - **Phase 2**：JSON 系の API（1-2〜1-7、1-11〜1-14）を追加する。`apis/` に1ファイルずつ追加し、共通処理は `client.py` を使い回す。
-- **Phase 3**：Zip内XML（1-8〜1-10）。Zip を展開し、XMLタグ構造仕様書（https://ip-data.jpo.go.jp/pages/api_xml_tag.html）に従って本文を抽出する。原本Zipは `/data/files/` に保存し、ツールの結果には書類一覧と本文を返す（`docs/DECISIONS.md` 17章参照）。1-8（3.15節）と 1-9（3.16節）は実装済み。1-10 は未着手で、取得・保存処理（`apis/_document_files.py`）を使い回せる。
+- **Phase 3**：Zip内XML（1-8・1-9）。Zip を展開し、XMLタグ構造仕様書（https://ip-data.jpo.go.jp/pages/api_xml_tag.html）に従って本文を抽出する。原本Zipは `/data/files/` に保存し、ツールの結果には書類一覧と本文を返す（`docs/DECISIONS.md` 17章参照）。1-8（3.15節）と 1-9（3.16節）は実装済み。1-10 は対象外とする（`docs/DECISIONS.md` 19章参照）。
 - 共通：HTTPS 化、利用者ごとの利用状況レポート。
 
 ---
