@@ -74,6 +74,8 @@ cp .env.example .env
 
 `MCP_AUTH_TOKENS` を空にすると、MCPサーバーは認証なしで起動する（起動ログに警告が出る）。
 LAN内であっても、事務所の複数端末からアクセスする運用では必ずトークンを発行すること。
+トークンは `openssl rand -hex 32` などで作る。起動後に `.env` を変更したときは
+`docker compose up -d` で反映する（`docker compose restart` では反映されない）。
 
 ### 1.2 Docker での起動
 
@@ -106,10 +108,10 @@ docker compose logs -f
       "command": "npx",
       "args": [
         "-y", "mcp-remote", "http://<server-ip>:8000/mcp",
-        "--header", "Authorization: Bearer ${MCP_TOKEN}",
+        "--header", "Authorization:${AUTH_HEADER}",
         "--allow-http"
       ],
-      "env": { "MCP_TOKEN": "<自分に発行されたトークン>" }
+      "env": { "AUTH_HEADER": "Bearer <自分に発行されたトークン>" }
     }
   }
 }
@@ -117,10 +119,33 @@ docker compose logs -f
 
 - `<server-ip>` はMCPサーバーを動かしているPCのIPアドレスに置き換える
   （同じPCから接続する場合は `localhost`）。
+- `AUTH_HEADER` には `Bearer`、半角の空白1つ、トークンの順に書く。Windowsでは空白を含む引数が
+  正しく渡らないことがあるため、空白を含む値は `args` ではなく `env` に書く。
+- 設定を保存したら、Claude Desktopを完全に終了して開き直す。
 - `--allow-http` はHTTP（非TLS）接続を許可するフラグ。`mcp-remote` の最新版で
   引数が変わっている場合があるため、`npx -y mcp-remote --help` で確認すること。
 - `MCP_AUTH_TOKENS` を空にして認証なしで運用している場合は `--header` 行を削除してよい
   （推奨しない）。
+
+### 接続できないとき
+
+Claude Desktopのログに `Dynamic Client Registration rejected (HTTP 404)` と出るときは、
+トークンがサーバーの `MCP_AUTH_TOKENS` と一致していない可能性が高い。トークンの写し間違いのほか、
+`Bearer` の抜けや重複、空白が2つ入っていないかを確認する。
+
+トークンが正しいかは、WindowsのPowerShellで次のように確かめられる。1行ずつ実行し、入力待ちに
+なったらトークンだけ（`Bearer` なし）を貼り付ける。
+
+```powershell
+$t = Read-Host "token"
+curl.exe -s -m 5 -o NUL -w "%{http_code}" -H "Authorization: Bearer $t" http://<server-ip>:8000/mcp
+```
+
+| 表示 | 意味 |
+|---|---|
+| `400` | トークンは正しい（認証は通っている）。設定ファイルの書き方を見直す |
+| `401` | トークンが違う |
+| `000` | サーバーに届いていない。IPアドレス、サーバーの起動状態、ファイアウォールを確認する |
 
 ## 3. Claude Code からの接続
 
