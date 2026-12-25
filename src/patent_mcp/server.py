@@ -25,6 +25,7 @@ from .apis import (
     patent_progress,
     pct_national_phase_application_number,
     priority_right_app_info,
+    registration_info,
 )
 from .auth import TokenManager
 from .client import JpoApiClient
@@ -85,7 +86,7 @@ mcp = FastMCP(
     instructions=(
         "特許庁 特許情報取得API（特許経過情報）をMCPツールとして提供します。\n\n"
         "get_patent_progress／get_patent_progress_simple／get_divisional_app_info／"
-        "get_priority_right_app_info／get_cite_doc_info／get_case_number_reference／"
+        "get_priority_right_app_info／get_cite_doc_info／get_registration_info／get_case_number_reference／"
         "get_pct_national_phase_application_number など、特定の出願番号について情報を"
         "提示するツールは、出願番号からJ-PlatPatの固定URLをローカルで組み立てて"
         "返却値のトップレベルキー`jplatpat_url`（および`message`の末尾）に自動で"
@@ -96,7 +97,9 @@ mcp = FastMCP(
         "出願人が提出した意見書・手続補正書の内容は get_application_documents、特許庁が"
         "発送した拒絶理由通知書・特許査定・拒絶査定・補正の却下の決定の内容は "
         "get_dispatched_documents で読めます。どちらも、まず出願番号だけで"
-        "書類一覧を取得し、次に document_id を指定して本文を取得してください。"
+        "書類一覧を取得し、次に document_id を指定して本文を取得してください。\n\n"
+        "登録後の権利者、年金の納付状況、存続期間満了日は get_registration_info で"
+        "確認できます。"
     ),
     auth=_build_auth(get_settings()),
     lifespan=_lifespan,
@@ -344,6 +347,50 @@ async def get_cite_doc_info(application_number: str, force_refresh: bool = False
         force_refresh,
     )
     return await cite_doc_info.fetch_cite_doc_info(
+        client=_state["client"],
+        quota=_state["quota"],
+        application_number=application_number,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
+async def get_registration_info(application_number: str, force_refresh: bool = False) -> dict:
+    """
+    特許の登録情報を、特許庁の特許情報取得API（特許登録情報 registration_info）から取得する。
+
+    登録された特許について、登録番号・登録日、査定日・審決日、現在の権利者、発明の名称、
+    請求項の数、存続期間満了日、次期年金納付期限、最終納付年分、抹消の理由と抹消日、
+    更新日付を返す。権利が存続しているかは `data.summary.rightsStatus` に要約する。
+    また、出願番号に対応するJ-PlatPat上の案件ページのURLを1つ返す。
+
+    登録されていない出願では `found` が false になる。審査の経過や書類一覧は
+    `get_patent_progress` で確認する。年金の納付期限を判断するときは、`updateDate`
+    （この情報の更新日付）以降の納付が反映されていない場合があることに注意し、
+    特許庁の登録原簿等の公式情報でも確認するよう案内すること。
+
+    Args:
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける。
+            公開番号・公表番号を渡した場合の自動変換も`get_patent_progress`と同様）。
+            登録番号しか分からない場合は、先に `get_case_number_reference` で変換する。
+        force_refresh: True のとき、キャッシュを使わず API を呼び出す。
+
+    Returns:
+        ok, found, input（正規化前後の番号）, data, quota（残回数）,
+        source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
+
+    Notes:
+        - 1日のアクセス上限：400回（事務所全体で共有、他APIとは別カウント）。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_registration_info: %s (force_refresh=%s)",
+        caller,
+        application_number,
+        force_refresh,
+    )
+    return await registration_info.fetch_registration_info(
         client=_state["client"],
         quota=_state["quota"],
         application_number=application_number,
@@ -601,6 +648,7 @@ async def get_api_quota_status() -> dict:
         pct_national_phase_application_number.API_NAME,
         app_doc_cont_opinion_amendment.API_NAME,
         app_doc_cont_refusal_reason_decision.API_NAME,
+        registration_info.API_NAME,
     ]
     apis = {}
     for api_name in api_names:
