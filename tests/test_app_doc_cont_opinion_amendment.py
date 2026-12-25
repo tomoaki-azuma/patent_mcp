@@ -10,6 +10,7 @@ import httpx
 import pytest
 from freezegun import freeze_time
 
+from patent_mcp.apis import _document_files
 from patent_mcp.apis import app_doc_cont_opinion_amendment as api
 from patent_mcp.apis._document_xml import parse_document_zip, parse_xml
 from patent_mcp.quota import QuotaExceededError
@@ -185,7 +186,7 @@ async def test_list_then_text_uses_one_api_call(fetch, respx_mock, quota) -> Non
 
 async def test_text_paging(fetch, respx_mock, monkeypatch) -> None:
     respx_mock.get(URL).mock(return_value=zip_response())
-    monkeypatch.setattr(api, "TEXT_PAGE_CHARS", 10)
+    monkeypatch.setattr(_document_files, "TEXT_PAGE_CHARS", 10)
     full, offset = "", 0
     while offset is not None:
         page = await fetch(document_id=OPINION_ID, offset=offset)

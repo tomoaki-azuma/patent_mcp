@@ -540,6 +540,31 @@ XMLの仕様書とDTDは `docs/xml_spec/`（意見書＝`pat-rspn.dtd`、手続�
 **保存**：原本Zipを `{FILES_DIR}/{API名}/{出願番号}.zip` に保存し、キャッシュ期間内は再利用する。
 解析結果は保存せず、毎回作り直す。
 
+### 3.16 app_doc_cont_refusal_reason_decision（特許発送書類取得API）の定義
+
+Swagger定義は2026-12-25に抽出した（`docs/openapi/app_doc_cont_refusal_reason_decision_definition.json`）。
+XMLの仕様書とDTDは `docs/xml_spec/`（Ver1.0＝`ntc-pt-e.dtd`、Ver1.1＝`ntc-pt-e-rn.dtd`）。
+
+- `GET /patent/v1/app_doc_cont_refusal_reason_decision/{出願番号}`、出願番号は `^[0-9]{10}$`。
+- **1日のアクセス上限は200回**（3.6節参照）。
+- 対象は拒絶理由通知書（`A131`）・特許査定（`A01`）・拒絶査定（`A02`）・補正の却下の決定（`A191`）。
+- 応答の判定、書類が無い場合（107／108）、保存の扱いは3.15節と同じ。
+- 1-8にある「合計10MB超はダウンロードURLを返す」という記載は、このAPIの定義には無い。返された場合は
+  3.15節と同じ処理で取得する。
+
+**Zipの構成**：直下に `{書類番号}-jpntce.xml` が並ぶ（Swagger定義の図にある外側のフォルダは無い）。
+文字コードはShift_JIS。ファイル名の書類番号を書類ID（`document_id`。例 `06108061091`）として使う。
+
+**XMLの版**：2021年5月6日以降の一部と2021年7月26日以降の全部がVer1.1で、タグ名の末尾に `-rn` が
+付く（例 `jp:notice-pat-exam-rn`）。起案日では区別できないため、`-rn` を除いて両方を同じ処理で読む。
+
+**一覧の項目**：書類コードは書類要素のタグ名（`…-a131` 等）、書類名は `jp:document-name` から取る。
+起案日（`draftingDate`）は発送日ではない。発送日はこのXMLに含まれない。
+
+**本文の加工**：3.15節と同じ。加えて次のとおり。
+- 結論・本文・教示文を返し、決裁欄（部長・審査長等の氏名）は返さない。
+- 特許査定は、査定固有部と参考情報（FI、調査分野、参考特許文献等）を見出し付きで本文の後に付ける。
+
 ---
 
 ## 4. 番号の正規化・変換（`numbers.py`）
@@ -792,6 +817,14 @@ get_application_documents(application_number, document_id=None, offset=0, force_
   `data.next_offset` を返す。
 - 一覧の取得後に本文を取得しても、キャッシュ期間内は特許庁APIのアクセス回数を消費しない。
 
+### 7.3.2 `get_dispatched_documents`（特許発送書類。Phase 3）
+
+```python
+get_dispatched_documents(application_number, document_id=None, offset=0, force_refresh=False)
+```
+
+使い方と返却の形は7.3.1と同じ。一覧（`data.documents[]`）は起案日順に返す。
+
 ### 7.4 返却形式（全ツール共通）
 
 ```json
@@ -912,7 +945,7 @@ QUOTA_WARN_RATIO=0.1
 ## 11. Phase 2 以降（参考。着手はユーザーの指示を待つ）
 
 - **Phase 2**：JSON 系の API（1-2〜1-7、1-11〜1-14）を追加する。`apis/` に1ファイルずつ追加し、共通処理は `client.py` を使い回す。
-- **Phase 3**：Zip内XML（1-8〜1-10）。Zip を展開し、XMLタグ構造仕様書（https://ip-data.jpo.go.jp/pages/api_xml_tag.html）に従って本文を抽出する。原本Zipは `/data/files/` に保存し、ツールの結果には書類一覧と本文を返す（`docs/DECISIONS.md` 17章参照）。1-8 は実装済み（3.15節）。1-9・1-10 は未着手で、取得・保存処理（`apis/_document_files.py`）を使い回せる。
+- **Phase 3**：Zip内XML（1-8〜1-10）。Zip を展開し、XMLタグ構造仕様書（https://ip-data.jpo.go.jp/pages/api_xml_tag.html）に従って本文を抽出する。原本Zipは `/data/files/` に保存し、ツールの結果には書類一覧と本文を返す（`docs/DECISIONS.md` 17章参照）。1-8（3.15節）と 1-9（3.16節）は実装済み。1-10 は未着手で、取得・保存処理（`apis/_document_files.py`）を使い回せる。
 - 共通：HTTPS 化、利用者ごとの利用状況レポート。
 
 ---
