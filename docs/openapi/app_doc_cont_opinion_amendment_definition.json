@@ -1,0 +1,334 @@
+{
+  "parameters": [
+    {
+      "schema": {
+        "type": "string",
+        "pattern": "^[0-9]{10}$",
+        "example": 2007035937
+      },
+      "name": "出願番号",
+      "in": "path",
+      "required": true,
+      "description": "西暦4桁+0埋め6桁"
+    }
+  ],
+  "get": {
+    "summary": "特許申請書類取得API",
+    "tags": [
+      "国内特許情報取得API（特許出願に関する情報）"
+    ],
+    "responses": {
+      "200": {
+        "description": "HTTPステータスコードが200の場合に設定するAPIのステータスコードを以下に記載する。\n\n** 出願番号に紐付く特許申請書類（意見書・手続補正書）を取得できた場合 **\n\n文字エンコードはSJIS。\n\n出願番号に紐付く特許申請書類（意見書・手続補正書）がZIPファイルにまとめて返却される。\n\nファイル構成のイメージは以下\n\nZIPファイル中のフォルダ名は「中間コード_書類番号」に対応する。\n\n-------------------------------------------------------------------------------------\n例：取得した特許申請書類の結果ファイルに意見書、手続補正書のXMLファイルが存在した場合\n\ndocContOpinionAmendment_2007035937.zip\n\n↓  解凍\n\ndocContOpinionAmendment_2007035937\n\n├ A53_50800695453\n\n    └ JPOXMLDOC01-jpbibl.xml\n\n├ A53_50802750705\n\n    └ JPOXMLDOC01-jpbibl.xml\n\n├ A523_50800695455\n\n    └ JPOXMLDOC01-jpbibl.xml\n\n├ A523_50802750709\n\n    └ JPOXMLDOC01-jpbibl.xml\n\n└  A523_50902549908\n\n    └ JPOXMLDOC01-jpbibl.xml\n\n-------------------------------------------------------------------------------------\n-------------------------------------------------------------------------------------\n\n** 取得可能な特許申請書類（意見書・手続補正書）の合計サイズが10MBを超えた場合 **\n\n文字エンコードはUTF8。\n\njson形式で以下を返却。\n\n* 正常終了ステータスコード\n\n* 空のエラーメッセージ\n\n* 残アクセス回数\n\n* 詳細情報データ  (データ取得URL)\n\nステータスコード、結果返却時の詳細は以下\n\n-------------------------------------------------------------------------------------\n\n◆100：正常終了\n\n合計サイズが10MBを超えた特許申請書類（意見書・手続補正書）を取得するURLが正常に発行できた場合に返却される。\n\n-------------------------------------------------------------------------------------\n-------------------------------------------------------------------------------------\n\n** 特許申請書類（意見書・手続補正書）を取得できなかった場合 **\n\n文字エンコードはUTF8。\n\njson形式で以下を返却。\n\n* 処理結果に応じたステータスコード\n\n* エラーメッセージ\n\n* 残アクセス回数\n\n* 詳細情報データ  (空オブジェクト)\n\n\n\nステータスコード・エラーメッセージ、結果返却時の詳細は以下\n\n-------------------------------------------------------------------------------------\n\n◆107：該当データなし\n\n出願番号に紐づく文献がない場合に発生する。\n\n\n◆108：該当書類実体なし\n\n出願番号に紐づく特許申請書類（意見書・手続補正書）の実体がない場合に発生する。\n\n\n◆203：アクセス上限超過\n\n1日のアクセス数が上限値を超えているため、アクセスを制限している。\n\n\n◆208：パラメーター値入力不可文字\n\nパラメーターの値に、「タブ文字、半角カンマ、半角コロン、半角パイプライン」の文字が入力された場合に発生する。\n\n\n◆999：想定外のエラー\n\nサーバーは正常に稼働しているが、何らかの理由でデータが取得できなかった。\n\n-------------------------------------------------------------------------------------\n\nSchemaのpatternに設定されている文字は正規表現の文字列を定義\n\n例：^[[0-9]]{10}$ ⇒ 0～9の数字を10桁",
+        "content": {
+          "application/zip": {
+            "examples": {
+              "正常終了": {}
+            }
+          },
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "type": "object",
+                  "description": "取得結果",
+                  "properties": {
+                    "statusCode": {
+                      "type": "string",
+                      "description": "ステータスコード",
+                      "pattern": "^[0-9]{3}$"
+                    },
+                    "errorMessage": {
+                      "type": "string",
+                      "description": "エラーメッセージ"
+                    },
+                    "remainAccessCount": {
+                      "type": "string",
+                      "description": "残アクセス数"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "詳細情報データ",
+                      "properties": {
+                        "URL": {
+                          "type": "string",
+                          "description": "データ取得URL"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "examples": {
+              "100：正常終了": {
+                "value": {
+                  "result": {
+                    "statusCode": "100",
+                    "errorMessage": "",
+                    "remainAccessCount": "99",
+                    "data": {
+                      "URL": "https://ipapi-prd-upload-10mbdata-from-ecs.s3.amazonaws.com/docContOpinionAmendment_2016137779.zip?(署名パラメータは省略)"
+                    }
+                  }
+                }
+              },
+              "107：該当データなし": {
+                "value": {
+                  "result": {
+                    "statusCode": "107",
+                    "errorMessage": "該当するデータがありません。",
+                    "remainAccessCount": "99",
+                    "data": {}
+                  }
+                }
+              },
+              "108：該当書類実体なし": {
+                "value": {
+                  "result": {
+                    "statusCode": "108",
+                    "errorMessage": "該当する書類実体がありません。",
+                    "remainAccessCount": "99"
+                  }
+                }
+              },
+              "203：アクセス上限超過": {
+                "value": {
+                  "result": {
+                    "statusCode": "203",
+                    "errorMessage": "1日のアクセス上限を超過したため閲覧を制限します。",
+                    "remainAccessCount": "",
+                    "data": {}
+                  }
+                }
+              },
+              "208：パラメーター値入力不可文字": {
+                "value": {
+                  "result": {
+                    "statusCode": "208",
+                    "errorMessage": "「タブ文字、,、 :、|」の文字は利用できません。",
+                    "remainAccessCount": "",
+                    "data": {}
+                  }
+                }
+              },
+              "999：想定外のエラー": {
+                "value": {
+                  "result": {
+                    "statusCode": "999",
+                    "errorMessage": "想定外のエラーが発生しました。",
+                    "remainAccessCount": "",
+                    "data": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "401": {
+        "description": "HTTPステータスコードが401の場合に設定するAPIのステータスコードを以下に記載する。\n\n文字エンコードはUTF8。\n\njson形式で以下を返却。\n\n* 処理結果に応じたステータスコード\n\n* エラーが発生した場合のエラーメッセージ\n\n* 残アクセス回数\n\n* 詳細情報データ  (空オブジェクト)\n\nステータスコード・エラーメッセージ、結果返却時の詳細は以下\n\n-------------------------------------------------------------------------------------\n\n◆210：トークン無効エラー\n\n認証するためのトークンが無効な場合に発生する。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "type": "object",
+                  "description": "取得結果",
+                  "properties": {
+                    "statusCode": {
+                      "type": "string",
+                      "description": "ステータスコード",
+                      "pattern": "^[0-9]{3}$"
+                    },
+                    "errorMessage": {
+                      "type": "string",
+                      "description": "エラーメッセージ"
+                    },
+                    "remainAccessCount": {
+                      "type": "string",
+                      "description": "残アクセス数"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "詳細情報データ"
+                    }
+                  }
+                }
+              }
+            },
+            "examples": {
+              "210：トークン無効エラー": {
+                "value": {
+                  "result": {
+                    "statusCode": "210",
+                    "errorMessage": "無効なトークンです。",
+                    "remainAccessCount": "",
+                    "data": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "429": {
+        "description": "HTTPステータスコードが429の場合に設定するAPIのステータスコードを以下に記載する。\n\n文字エンコードはUTF8。\n\njson形式で以下を返却。\n\n* 処理結果に応じたステータスコード\n\n* エラーが発生した場合のエラーメッセージ\n\n* 残アクセス回数\n\n* 詳細情報データ  (空オブジェクト)\n\nステータスコード・エラーメッセージ、結果返却時の詳細は以下\n\n-------------------------------------------------------------------------------------\n\n◆303：アクセス集中エラー\n\nAPIサーバーが高負荷状態にある場合に発生する。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "type": "object",
+                  "description": "取得結果",
+                  "properties": {
+                    "statusCode": {
+                      "type": "string",
+                      "description": "ステータスコード",
+                      "pattern": "^[0-9]{3}$"
+                    },
+                    "errorMessage": {
+                      "type": "string",
+                      "description": "エラーメッセージ"
+                    },
+                    "remainAccessCount": {
+                      "type": "string",
+                      "description": "残アクセス数"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "詳細情報データ"
+                    }
+                  }
+                }
+              }
+            },
+            "examples": {
+              "303：アクセス集中エラー": {
+                "value": {
+                  "result": {
+                    "statusCode": "303",
+                    "errorMessage": "アクセスが集中しています。",
+                    "remainAccessCount": "",
+                    "data": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "500": {
+        "description": "HTTPステータスコードが500の場合に設定するAPIのステータスコードを以下に記載する。\n\n文字エンコードはUTF8。\n\njson形式で以下を返却。\n\n* 処理結果に応じたステータスコード\n\n* エラーが発生した場合のエラーメッセージ\n\n* 残アクセス回数\n\n* 詳細情報データ  (空オブジェクト)\n\nステータスコード・エラーメッセージ、結果返却時の詳細は以下\n\n-------------------------------------------------------------------------------------\n\n◆999：想定外のエラー\n\n想定外のエラーが発生しました。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "type": "object",
+                  "description": "取得結果",
+                  "properties": {
+                    "statusCode": {
+                      "type": "string",
+                      "description": "ステータスコード",
+                      "pattern": "^[0-9]{3}$"
+                    },
+                    "errorMessage": {
+                      "type": "string",
+                      "description": "エラーメッセージ"
+                    },
+                    "remainAccessCount": {
+                      "type": "string",
+                      "description": "残アクセス数"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "詳細情報データ"
+                    }
+                  }
+                }
+              }
+            },
+            "examples": {
+              "999：想定外のエラー": {
+                "value": {
+                  "result": {
+                    "statusCode": "999",
+                    "errorMessage": "想定外のエラーが発生しました。",
+                    "remainAccessCount": "",
+                    "data": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "504": {
+        "description": "HTTPステータスコードが504の場合に設定するAPIのステータスコードを以下に記載する。\n\n文字エンコードはUTF8。\n\njson形式で以下を返却。\n\n* 処理結果に応じたステータスコード\n\n* エラーが発生した場合のエラーメッセージ\n\n* 残アクセス回数\n\n* 詳細情報データ  (空オブジェクト)\n\nステータスコード・エラーメッセージ、結果返却時の詳細は以下\n\n-------------------------------------------------------------------------------------\n\n◆302：タイムアウト\n\n処理が時間内に終了しないため、タイムアウトになりました。\n\n\n◆999：想定外のエラー\n\n想定外のエラーが発生しました。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "type": "object",
+                  "description": "取得結果",
+                  "properties": {
+                    "statusCode": {
+                      "type": "string",
+                      "description": "ステータスコード",
+                      "pattern": "^[0-9]{3}$"
+                    },
+                    "errorMessage": {
+                      "type": "string",
+                      "description": "エラーメッセージ"
+                    },
+                    "remainAccessCount": {
+                      "type": "string",
+                      "description": "残アクセス数"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "詳細情報データ"
+                    }
+                  }
+                }
+              }
+            },
+            "examples": {
+              "302：タイムアウト": {
+                "value": {
+                  "result": {
+                    "statusCode": "302",
+                    "errorMessage": "処理が時間内に終了しないため、タイムアウトになりました。",
+                    "remainAccessCount": "",
+                    "data": {}
+                  }
+                }
+              },
+              "999：想定外のエラー": {
+                "value": {
+                  "result": {
+                    "statusCode": "999",
+                    "errorMessage": "想定外のエラーが発生しました。",
+                    "remainAccessCount": "",
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "headers": {}
+        }
+      }
+    },
+    "operationId": "get-app_doc_cont_opinion_amendment",
+    "description": "指定された特許出願番号に対応する実体審査における特許申請書類の実体ファイル（意見書・手続補正書）のZIPファイルをダウンロードする。\n\nリクエストはURLのパスにパラメーターとして、出願番号を指定する。\n\n｛出願番号｝には特許の出願番号を例のように指定する。\n\n出願番号は1リクエストにつき1つ指定。\n\n\n例：https://ip-data.jpo.go.jp/api/patent/v1/app_doc_cont_opinion_amendment/2007035937\n\n\n出願番号に紐づくデータがある場合、実体審査における特許申請書類の実体ファイル（意見書・手続補正書）のZIPファイルが返却される。\n\n出願番号に紐づくデータの合計サイズが10MBを超えた場合、データを取得するためのURL(5分間有効)が返却される。このURL先から、実体審査における特許申請書類の実体ファイル（意見書・手続補正書）のZIPファイルが取得できる。\n\n出願番号に紐づくデータが無い場合、JSON形式のエラーレスポンスが返却される。",
+    "parameters": []
+  }
+}

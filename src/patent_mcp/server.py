@@ -15,6 +15,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from .apis import (
+    app_doc_cont_opinion_amendment,
     app_progress_simple,
     case_number_reference,
     cite_doc_info,
@@ -90,7 +91,9 @@ mcp = FastMCP(
         "含めます（追加の特許庁APIアクセスは発生しません）。そのため、J-PlatPatの"
         "URL案内のためだけに get_jpp_fixed_address を別途呼ぶ必要はありません。"
         "回答する際は、`message`の文言ではなく返却値の`jplatpat_url`キーの値を"
-        "確認し、nullでなければその案件のURLとしてそのまま案内してください。"
+        "確認し、nullでなければその案件のURLとしてそのまま案内してください。\n\n"
+        "意見書・手続補正書の内容は get_application_documents で読めます。まず出願番号だけで"
+        "書類一覧を取得し、次に document_id を指定して本文を取得してください。"
     ),
     auth=_build_auth(get_settings()),
     lifespan=_lifespan,
@@ -426,6 +429,63 @@ async def get_pct_national_phase_application_number(
 
 
 @mcp.tool
+async def get_application_documents(
+    application_number: str,
+    document_id: str | None = None,
+    offset: int = 0,
+    force_refresh: bool = False,
+) -> dict:
+    """
+    特許出願で出願人が提出した意見書・手続補正書の中身を、特許庁の特許情報取得API
+    （特許申請書類 app_doc_cont_opinion_amendment）から取得する。
+
+    2段階で使う：
+    1. `document_id` を省略すると書類一覧（`data.documents`）を返す。各書類の種別、提出日、
+       対応する発送番号、出願人・代理人名、本文の文字数、画像ファイル名、手続補正書では
+       補正対象の書類名・項目・補正方法・請求項の増減数が分かる。
+    2. 一覧の `document_id` を指定すると、その書類の本文（`data.text`）を返す。
+    2回目以降は保存済みの書類を使うため、キャッシュ期間内はAPIのアクセス回数を消費しない。
+
+    本文中の `<u>` は下線で、手続補正書では補正箇所を示す。画像（図面・数式等）は
+    「［画像: ファイル名］」として位置だけを示し、画像自体は返さない。住所・電話番号・
+    納付番号は返さない。拒絶理由通知書や査定など、特許庁が発送した書類は含まれない。
+
+    Args:
+        application_number: 特許の出願番号（`get_patent_progress` と同じ表記を受け付ける。
+            公開番号・公表番号を渡した場合の自動変換も`get_patent_progress`と同様）。
+        document_id: 一覧で得た書類ID（例「A53_50800695453」）。省略すると一覧を返す。
+        offset: 本文の読み出し開始位置（文字数）。本文は1回に最大3万文字で、続きが
+            あれば `data.next_offset` に次の値が入る。
+        force_refresh: True のとき、保存済みの書類を使わず API を呼び出す。
+
+    Returns:
+        ok, found, input（正規化前後の番号）, data, quota（残回数）,
+        source（api/cache）, warnings, message,
+        jplatpat_url（J-PlatPat固定URL。組み立てられない場合はnull）を含む dict。
+
+    Notes:
+        - 1日のアクセス上限：200回（事務所全体で共有、他APIとは別カウント）。
+    """
+    caller = _caller_id()
+    logger.info(
+        "[%s] get_application_documents: %s document_id=%s (force_refresh=%s)",
+        caller,
+        application_number,
+        document_id,
+        force_refresh,
+    )
+    return await app_doc_cont_opinion_amendment.fetch_application_documents(
+        client=_state["client"],
+        quota=_state["quota"],
+        files_dir=_state["settings"].files_dir,
+        application_number=application_number,
+        document_id=document_id,
+        offset=offset,
+        force_refresh=force_refresh,
+    )
+
+
+@mcp.tool
 def normalize_patent_number(number: str, kind: str = "auto") -> dict:
     """
     特許の出願番号・公開番号などを、特許庁API用の形式に変換する（API回数は消費しない）。
@@ -476,6 +536,7 @@ async def get_api_quota_status() -> dict:
         cite_doc_info.API_NAME,
         jpp_fixed_address.API_NAME,
         pct_national_phase_application_number.API_NAME,
+        app_doc_cont_opinion_amendment.API_NAME,
     ]
     apis = {}
     for api_name in api_names:

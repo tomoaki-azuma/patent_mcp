@@ -1,7 +1,8 @@
 """documentCode（中間書類コード）マスタのSQLiteを生成するビルドスクリプト。
 
 データ出典：ユーザー提供の`docs/第Ⅲ章コード表(C0010-C1570).pdf`、コードINDEX
-C0840（中間コード・審査）／C0860（中間コード・登録）。詳細はdocs/DECISIONS.md参照。
+C0840（中間コード・審査）／C0860（中間コード・登録）。一部は`docs/4-01コード表.pdf`の
+コードINDEX 01640（中間コード・出願マスタ）で補完した。詳細はdocs/DECISIONS.md参照。
 
 `src/patent_mcp/data/document_codes.csv`（人間が読めるソース。コード表PDFから
 pdftotext + 正規表現で抽出・整形したもの）を元に、`src/patent_mcp/data/

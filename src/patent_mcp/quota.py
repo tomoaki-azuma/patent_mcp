@@ -157,6 +157,20 @@ class QuotaManager:
     async def get_remote_remaining(self, api_name: str) -> tuple[int | None, str | None]:
         return await asyncio.to_thread(self._sync_get_remote_remaining, api_name)
 
+    def _sync_decrement_remote_remaining(self, api_name: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE remote_remain SET remaining = MAX(remaining - 1, 0)
+                WHERE api_name = ? AND substr(fetched_at, 1, 10) = ?
+                """,
+                (api_name, _today_str()),
+            )
+
+    async def decrement_remote_remaining(self, api_name: str) -> None:
+        """残回数を返さない応答（Zip）を受けたとき、当日分の保存値を1減らす。"""
+        await asyncio.to_thread(self._sync_decrement_remote_remaining, api_name)
+
     # --- 事前ブロック・警告判定（SPEC.md 6.3, 6.4） ---
 
     async def get_status(self, api_name: str) -> QuotaStatus:
@@ -164,7 +178,10 @@ class QuotaManager:
         used = await self.get_usage_today(api_name)
         remote_remaining, remote_fetched_at = await self.get_remote_remaining(api_name)
 
-        if remote_remaining is not None:
+        # 残回数は日次でリセットされるため、当日に取得した値だけを使う。前日以前の値を
+        # 使うと、残回数0が保存された後、翌日以降も事前ブロックが解除されなくなる。
+        is_today = (remote_fetched_at or "")[:10] == _today_str()
+        if remote_remaining is not None and is_today:
             remaining = remote_remaining
         elif limit > 0:
             remaining = max(limit - used, 0)

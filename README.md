@@ -4,7 +4,7 @@
 Phase 1 では特許庁（JPO）「特許情報取得API」の国内特許情報取得API（特許出願に関する情報）を、
 事務所内 Claude Desktop / Claude Code から利用できるようにする。他国特許庁のAPI対応は今後追加予定。
 
-実装済みのツールは以下の10個。
+実装済みのツールは以下の11個。
 
 - `get_patent_progress`：特許経過情報取得API（`app_progress`。Phase 1）
 - `get_patent_progress_simple`：シンプル版特許経過情報取得API（`app_progress_simple`。Phase 2）。
@@ -23,6 +23,9 @@ Phase 1 では特許庁（JPO）「特許情報取得API」の国内特許情報
 - `get_pct_national_phase_application_number`：特許PCT出願の日本国内移行後の出願番号取得API
   （`pct_national_phase_application_number`。Phase 2）。国際出願番号・国際公開番号から
   日本国内移行後の出願番号を取得する（1日の上限は400回）
+- `get_application_documents`：特許申請書類取得API（`app_doc_cont_opinion_amendment`。Phase 3）。
+  意見書・手続補正書の一覧と本文を返す（1日の上限は200回）。取得したZipは `FILES_DIR`
+  （既定 `/data/files`）に保存される。自動削除はしない
 - `normalize_patent_number`：出願番号等の正規化（API呼び出しなし）
 - `get_api_quota_status`：アクセス上限・残回数の確認（API呼び出しなし）
 
@@ -160,8 +163,8 @@ uv run patent_mcp
 ## 6. Phase 2 以降
 
 Phase 1 は特許経過情報取得API（`app_progress`）のみ対応。シンプル版特許経過情報、
-特許分割出願情報などのJSON系APIはPhase 2、Zip内XML系API（特許申請書類等）はPhase 3で
-対応する（`docs/SPEC.md` 11章）。着手順はユーザーの指示を待つ。
+特許分割出願情報などのJSON系APIはPhase 2、Zip内XML系APIはPhase 3で対応する
+（特許申請書類は実装済み。特許発送書類・特許拒絶理由通知書は未着手）（`docs/SPEC.md` 11章）。着手順はユーザーの指示を待つ。
 
 ---
 
