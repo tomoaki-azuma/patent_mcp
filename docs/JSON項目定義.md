@@ -30,7 +30,7 @@ Swaggerスキーマ（`docs/openapi/*.json`）や実API疎通確認（`docs/DECI
 | 特許発送書類 | `app_doc_cont_refusal_reason_decision/{出願番号}`（Zip） | 実装済み：`apis/app_doc_cont_refusal_reason_decision.py`（`get_dispatched_documents`） |
 | 特許拒絶理由通知書 | `app_doc_cont_refusal_reason/{出願番号}`（Zip） | **対象外**（拒絶理由通知書は `get_dispatched_documents` で取得できる。`docs/DECISIONS.md` 19章） |
 | 特許引用文献情報 | `cite_doc_info/{出願番号}` | 実装済み：`apis/cite_doc_info.py`（`get_cite_doc_info`） |
-| 特許登録情報 | `registration_info/{出願番号}` | **未実装**（SPEC.md 3.6のアクセス上限表には記載あり、個別定義章なし） |
+| 特許登録情報 | `registration_info/{出願番号}` | 実装済み：`apis/registration_info.py`（`get_registration_info`） |
 | J-PlatPat固定アドレス | `jpp_fixed_address/{出願番号}` | 実装済み：`apis/jpp_fixed_address.py`（`get_jpp_fixed_address`） |
 | PCT国内移行情報 | `pct_national_phase_application_number/{種別}/{番号}` | 実装済み：`apis/pct_national_phase_application_number.py`（`get_pct_national_phase_application_number`） |
 
@@ -265,7 +265,7 @@ Swagger定義から確認済み：`04`=再公表番号、`05`=公告番号、`08
 `issueDate`は書籍の発行日（`20211130`）だったため、PDFコード表の「発行日」の方を
 採用している（`codes.ISSUE_DATE_TYPE`参照）。
 
-## 特許登録情報（`registration_info`）※本リポジトリ未実装
+## 特許登録情報（`registration_info`）
 
 | フィールド | 説明 | データ型 | サイズ |
 |-----------|------|---------|--------|
@@ -287,8 +287,8 @@ Swagger定義から確認済み：`04`=再公表番号、`05`=公告番号、`08
 | `disappearanceDate` | 本権利抹消日 | 文字列 | 8 |
 | `updateDate` | 更新日付 | 文字列 | 8 |
 
-将来実装する場合、`app_progress`で既に確認済みの`erasureIdentifier`／
-`disappearanceDate`の判定ロジック（`docs/DECISIONS.md` 10章）を流用できる見込み。
+権利の状態は、`app_progress`と同じ`erasureIdentifier`／`disappearanceDate`の判定ロジック
+（`docs/DECISIONS.md` 10章）で `summary.rightsStatus` に要約する。
 
 ## J-PlatPat固定アドレス（`jpp_fixed_address`）
 

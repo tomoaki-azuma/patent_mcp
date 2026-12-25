@@ -565,6 +565,35 @@ XMLの仕様書とDTDは `docs/xml_spec/`（Ver1.0＝`ntc-pt-e.dtd`、Ver1.1＝`
 - 結論・本文・教示文を返し、決裁欄（部長・審査長等の氏名）は返さない。
 - 特許査定は、査定固有部と参考情報（FI、調査分野、参考特許文献等）を見出し付きで本文の後に付ける。
 
+### 3.17 registration_info（特許登録情報取得API）の定義
+
+Swagger定義は2026-12-25に抽出した（`docs/openapi/registration_info_response_schema.json`）。
+
+- `GET /patent/v1/registration_info/{出願番号}`、出願番号は `^[0-9]{10}$`。
+- 返り得るstatusCodeはapp_progressと同じ（111は無い）。
+- **1日のアクセス上限は400回**（3.6節参照）。
+
+**`result.data` の項目**：
+
+| キー | 内容 |
+|---|---|
+| `applicationNumber`、`filingDate` | 出願番号、出願日 |
+| `registrationNumber`、`registrationDate` | 登録番号、登録日 |
+| `decisionDate`、`appealTrialDecisiondDate` | 査定日、審決日（綴りはAPIの定義どおり） |
+| `rightPersonInformation[]` | 権利者情報：`rightPersonCd` 権利者コード、`rightPersonName` 権利者名 |
+| `inventionTitle`、`numberOfClaims` | 発明の名称、請求項の数 |
+| `expireDate` | 存続期間満了年月日 |
+| `nextPensionPaymentDate`、`lastPaymentYearly` | 次期年金納付期限、最終納付年分 |
+| `erasureIdentifier`、`disappearanceDate` | 本権利抹消識別（コード表05310）、本権利抹消日 |
+| `updateDate` | 更新日付 |
+
+**MCPツールの返却で行う加工**：
+- 日付に `*_iso`、`erasureIdentifier` に `*_name` を併記する。
+- `summary.rightsStatus` に権利の状態を要約する（app_progressと同じ判定。`docs/DECISIONS.md` 10章）。
+
+Swaggerの応答例ではキーが `nextPensionPaymentDate'` と引用符付きだが、誤記である。実際の応答は
+定義どおり `nextPensionPaymentDate`（実APIで確認済み。`docs/DECISIONS.md` 21章）。
+
 ---
 
 ## 4. 番号の正規化・変換（`numbers.py`）
@@ -824,6 +853,14 @@ get_dispatched_documents(application_number, document_id=None, offset=0, force_r
 ```
 
 使い方と返却の形は7.3.1と同じ。一覧（`data.documents[]`）は起案日順に返す。
+
+### 7.3.3 `get_registration_info`（特許登録情報。Phase 2）
+
+```python
+get_registration_info(application_number, force_refresh=False)
+```
+
+権利者、年金の納付状況、存続期間満了日等を返す。登録されていない出願では `found` が false になる。
 
 ### 7.4 返却形式（全ツール共通）
 

@@ -11,7 +11,7 @@ Phase 1 makes the domestic patent APIs (information on patent applications) of t
 Office (JPO) Patent Information Retrieval API available from Claude Desktop and Claude Code within
 an office. Support for the APIs of other patent offices is planned.
 
-The following 12 tools are implemented. Tool descriptions and response messages are in Japanese.
+The following 13 tools are implemented. Tool descriptions and response messages are in Japanese.
 
 - `get_patent_progress`: patent prosecution history (`app_progress`, Phase 1)
 - `get_patent_progress_simple`: simplified prosecution history (`app_progress_simple`, Phase 2).
@@ -27,6 +27,9 @@ The following 12 tools are implemented. Tool descriptions and response messages 
   (100 requests per day)
 - `get_cite_doc_info`: cited document information (`cite_doc_info`, Phase 2).
   Returns only the patent and non-patent literature cited during examination (100 requests per day)
+- `get_registration_info`: patent registration information (`registration_info`, Phase 2).
+  Returns the right holders, expiry date, annuity payment status, and whether the right has been
+  erased (400 requests per day)
 - `get_jpp_fixed_address`: J-PlatPat permanent link (`jpp_fixed_address`, Phase 2).
   Returns the URL of the application's page on J-PlatPat (400 requests per day)
 - `get_pct_national_phase_application_number`: Japanese application number of a PCT application

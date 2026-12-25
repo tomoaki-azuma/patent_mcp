@@ -146,7 +146,7 @@ def add_document_code_name(d: dict, field: str) -> None:
 _ERASURE_IDENTIFIER_NONE_VALUES = {"", "00"}
 
 
-def _build_rights_status(data: dict) -> str:
+def build_rights_status(data: dict) -> str:
     # erasureIdentifier（コード表05310）に「抹消なし」以外の値があれば、
     # その具体的な抹消理由（年金不納／存続期間満了／放棄 等）で確定的に言い切る。
     # disappearanceDate（本権利消滅日）があれば日付も併記する。コード表に無い
@@ -204,7 +204,7 @@ def _build_summary(data: dict) -> dict:
         "registrationDate": data.get("registrationDate") or "",
         "latestDocumentDescription": (latest_document or {}).get("documentDescription", ""),
         "latestDocumentDate": (latest_document or {}).get("legalDate", ""),
-        "rightsStatus": _build_rights_status(data),
+        "rightsStatus": build_rights_status(data),
     }
 
 
