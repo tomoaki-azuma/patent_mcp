@@ -85,7 +85,8 @@ Edit `.env` and set the following variables.
 
 If `MCP_AUTH_TOKENS` is empty, the MCP server starts without authentication (a warning is written
 to the startup log). Always issue tokens when several computers in an office access the server, even
-on a LAN.
+on a LAN. You can create a token with, for example, `openssl rand -hex 32`. If you change `.env`
+after startup, apply it with `docker compose up -d` (`docker compose restart` does not apply it).
 
 ### 1.2 Starting with Docker
 
@@ -120,10 +121,10 @@ Add the following to `claude_desktop_config.json` (this uses `mcp-remote`).
       "command": "npx",
       "args": [
         "-y", "mcp-remote", "http://<server-ip>:8000/mcp",
-        "--header", "Authorization: Bearer ${MCP_TOKEN}",
+        "--header", "Authorization:${AUTH_HEADER}",
         "--allow-http"
       ],
-      "env": { "MCP_TOKEN": "<token issued to you>" }
+      "env": { "AUTH_HEADER": "Bearer <token issued to you>" }
     }
   }
 }
@@ -131,10 +132,33 @@ Add the following to `claude_desktop_config.json` (this uses `mcp-remote`).
 
 - Replace `<server-ip>` with the IP address of the computer running the MCP server
   (use `localhost` when connecting from the same computer).
+- Set `AUTH_HEADER` to `Bearer`, one space, and then the token. On Windows, arguments that contain
+  spaces may not be passed correctly, so put the value with the space in `env`, not in `args`.
+- After saving the settings, quit Claude Desktop completely and open it again.
 - `--allow-http` permits HTTP (non-TLS) connections. The arguments may have changed in the latest
   version of `mcp-remote`; check with `npx -y mcp-remote --help`.
 - If you run the server without authentication (`MCP_AUTH_TOKENS` is empty), you can remove the
   `--header` line (not recommended).
+
+### If you cannot connect
+
+If the Claude Desktop log shows `Dynamic Client Registration rejected (HTTP 404)`, the token most
+likely does not match `MCP_AUTH_TOKENS` on the server. Check that the token was copied correctly,
+that `Bearer` is neither missing nor repeated, and that there is only one space after it.
+
+You can check the token in PowerShell on Windows. Run the lines one at a time, and paste only the
+token (without `Bearer`) when prompted.
+
+```powershell
+$t = Read-Host "token"
+curl.exe -s -m 5 -o NUL -w "%{http_code}" -H "Authorization: Bearer $t" http://<server-ip>:8000/mcp
+```
+
+| Output | Meaning |
+|---|---|
+| `400` | The token is correct (authentication passed). Check how the settings file is written |
+| `401` | The token is wrong |
+| `000` | The server could not be reached. Check the IP address, the server, and the firewall |
 
 ## 3. Connecting from Claude Code
 

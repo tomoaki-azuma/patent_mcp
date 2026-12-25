@@ -982,8 +982,8 @@ QUOTA_WARN_RATIO=0.1
     "jpo-patent": {
       "command": "npx",
       "args": ["-y", "mcp-remote", "http://<server-ip>:8000/mcp",
-               "--header", "Authorization: Bearer ${MCP_TOKEN}"],
-      "env": {"MCP_TOKEN": "<各自に発行したトークン>"}
+               "--header", "Authorization:${AUTH_HEADER}"],
+      "env": {"AUTH_HEADER": "Bearer <各自に発行したトークン>"}
     }
   }
 }
