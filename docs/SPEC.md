@@ -253,7 +253,7 @@ patent_mcp/
 - `erasureIdentifier`（コード表05310）・`nationalPriorityLawCd`（コード表01290）のコード値の
   意味は、ユーザー提供のマスタコード表PDFで入手・実装済み（2026-12-09、
   `docs/DECISIONS.md` 15章参照）。`codes.ERASURE_IDENTIFIER`／`codes.NATIONAL_PRIORITY_LAW_CD`。
-- `documentCode`（中間書類コード。コード表C0840／C0860、約1,357件）も同じくユーザー提供の
+- `documentCode`（中間書類コード。コード表C0840／C0860、約1,455件）も同じくユーザー提供の
   マスタコード表PDFから入手・実装済み（2026-12-09、`docs/DECISIONS.md` 16章参照）。
   件数が多いため`codes.py`の辞書ではなく`document_codes.py`（SQLite参照、
   `data/document_codes.sqlite`）で保持する。
@@ -506,6 +506,42 @@ case_number_referenceと同様、**「種別」と「案件番号」の2つの�
 
 ---
 
+### 3.15 app_doc_cont_opinion_amendment（特許申請書類取得API）の定義
+
+Swagger定義は2026-12-25に抽出した（`docs/openapi/app_doc_cont_opinion_amendment_definition.json`）。
+XMLの仕様書とDTDは `docs/xml_spec/`（意見書＝`pat-rspn.dtd`、手続補正書＝`pat-amnd.dtd`）。
+
+- `GET /patent/v1/app_doc_cont_opinion_amendment/{出願番号}`、出願番号は `^[0-9]{10}$`。
+- **1日のアクセス上限は200回**（3.6節参照）。
+- 返り得るstatusCodeはapp_progressの組み合わせに **108（該当書類実体なし）** を加えたもの。
+
+**成功時の応答は2通りある**：
+
+| 条件 | 応答 |
+|---|---|
+| 書類の合計が10MB以下 | Zip（`application/zip`）。**残回数（`remainAccessCount`）は含まれない** |
+| 書類の合計が10MB超 | JSON（statusCode 100）。`data.URL` にZipの一時ダウンロードURL（Amazon S3の署名付きURL） |
+
+- 応答がZipかどうかは `Content-Type` ではなく先頭バイトで判定する。
+- `data.URL` から取得するときは**特許庁のアクセストークンを送らない**。接続先は `https` かつ
+  `*.amazonaws.com`／`*.jpo.go.jp` に限る。
+
+**Zipの構成**：`{中間コード}_{書類番号}/JPOXMLDOC01-jpbibl.xml`（例：`A53_50800695453/…`）。
+文字コードはShift_JIS。フォルダ名を書類ID（`document_id`）として使う。
+
+**本文の加工**：
+- 請求項・段落・明細書の区分には `【請求項1】`・`【0001】`・`【技術分野】` 等の見出しを付ける。
+- 下線 `<u>`（補正箇所を示す）と `<sup>`／`<sub>` はタグのまま残す。
+- 画像は `［画像: ファイル名］` で位置だけを示す。
+- 補正方法は `1` 追加／`2` 削除／`3` 変更。補正対象の書類名は `jp:contents-of-amendment` の
+  `jp:kind-of-document` 属性から決める。
+- 住所・電話番号・ファクシミリ番号・連絡先・納付番号は返さない。
+
+**保存**：原本Zipを `{FILES_DIR}/{API名}/{出願番号}.zip` に保存し、キャッシュ期間内は再利用する。
+解析結果は保存せず、毎回作り直す。
+
+---
+
 ## 4. 番号の正規化・変換（`numbers.py`）
 
 API呼び出しの前に必ず通す。**この処理はAPIを呼ばないので、アクセス回数を消費しない。**
@@ -618,6 +654,7 @@ class NormalizedNumber:
 
 1. **API の残回数を必ず返す**：レスポンスの `remainAccessCount` を、ツールの結果の `quota.remaining` に入れる（空の場合は `null`）。
 2. **サーバー側でも数える**：API ごとに、日次（JST 0時リセット）の呼び出し回数を SQLite（`/data/quota.db`、ボリュームで永続化）に記録する。
+   - APIが返した残回数は、取得した当日（JST）の間だけ有効とする。残回数を含まない応答（Zip）では、保存済みの値を1減らす。
    - API ごとの上限値は 3.6 の表を `config` に持つ（`.env` で上書き可能にする。上限の変更や法人向け緩和に対応するため）。
 3. **事前ブロック**：残回数（APIから返った最新値、なければ自前のカウント）が 0 の場合は API を呼ばずにエラーを返す。
 4. **警告**：残回数が上限の10%を下回ったら、結果に `quota.warning` を付ける。
@@ -744,6 +781,17 @@ def normalize_patent_number(number: str, kind: str = "auto") -> dict:
 
 API ごとの「上限／本日の使用数（自前カウント）／APIが最後に返した残回数とその時刻」を返す。
 
+### 7.3.1 `get_application_documents`（特許申請書類。Phase 3）
+
+```python
+get_application_documents(application_number, document_id=None, offset=0, force_refresh=False)
+```
+
+- `document_id` なし：書類一覧（`data.documents[]`）を提出日順に返す。
+- `document_id` あり：その書類の本文（`data.text`）を返す。1回に最大3万文字で、続きがあれば
+  `data.next_offset` を返す。
+- 一覧の取得後に本文を取得しても、キャッシュ期間内は特許庁APIのアクセス回数を消費しない。
+
 ### 7.4 返却形式（全ツール共通）
 
 ```json
@@ -766,7 +814,7 @@ API ごとの「上限／本日の使用数（自前カウント）／APIが最�
 
 ### 7.5 レスポンスのパーサ
 
-- `client.py` では、`Content-Type` に応じて JSON・XML・Zip のパーサを選ぶ構造にする（Phase 1 では JSON のみ実装。XML／Zip は `NotImplementedError` にして、Phase 3 で実装する）。
+- `client.py` では、JSON系APIは `get_json`、Zip系APIは `get_zip` で呼び出す。認証・リトライ・残回数の処理は共通化する。Zip内XMLの解析は `apis/_document_xml.py` で行う。
 
 ---
 
@@ -807,6 +855,7 @@ LOG_LEVEL=INFO
 
 # 上限・キャッシュ
 QUOTA_DB_PATH=/data/quota.db
+FILES_DIR=/data/files
 CACHE_TTL_HOURS=24
 QUOTA_WARN_RATIO=0.1
 # 上限の上書き（例）
@@ -863,7 +912,7 @@ QUOTA_WARN_RATIO=0.1
 ## 11. Phase 2 以降（参考。着手はユーザーの指示を待つ）
 
 - **Phase 2**：JSON 系の API（1-2〜1-7、1-11〜1-14）を追加する。`apis/` に1ファイルずつ追加し、共通処理は `client.py` を使い回す。
-- **Phase 3**：Zip内XML（1-8〜1-10）。Zip を展開し、XMLタグ構造仕様書（https://ip-data.jpo.go.jp/pages/api_xml_tag.html）に従って本文を抽出する。ファイルは `/data/files/` に保存し、ツールの結果には要約とファイル参照を返す。
+- **Phase 3**：Zip内XML（1-8〜1-10）。Zip を展開し、XMLタグ構造仕様書（https://ip-data.jpo.go.jp/pages/api_xml_tag.html）に従って本文を抽出する。原本Zipは `/data/files/` に保存し、ツールの結果には書類一覧と本文を返す（`docs/DECISIONS.md` 17章参照）。1-8 は実装済み（3.15節）。1-9・1-10 は未着手で、取得・保存処理（`apis/_document_files.py`）を使い回せる。
 - 共通：HTTPS 化、利用者ごとの利用状況レポート。
 
 ---

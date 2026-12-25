@@ -26,7 +26,7 @@ Swaggerスキーマ（`docs/openapi/*.json`）や実API疎通確認（`docs/DECI
 | 特許申請人氏名・名称 | `applicant_attorney_cd/{申請人コード}` | **未実装**（SPEC.md 3.6のアクセス上限表には記載あり、個別定義章なし） |
 | 特許申請人コード | `applicant_attorney/{申請人氏名・名称}` | **未実装**（同上） |
 | 特許番号参照 | `case_number_reference/{種別}/{番号}` | 実装済み：`apis/case_number_reference.py`（`get_case_number_reference`） |
-| 特許申請書類 | `app_doc_cont_opinion_amendment/{出願番号}`（Zip） | **未実装** |
+| 特許申請書類 | `app_doc_cont_opinion_amendment/{出願番号}`（Zip） | 実装済み：`apis/app_doc_cont_opinion_amendment.py`（`get_application_documents`） |
 | 特許発送書類 | `app_doc_cont_refusal_reason_decision/{出願番号}`（Zip） | **未実装** |
 | 特許拒絶理由通知書 | `app_doc_cont_refusal_reason/{出願番号}`（Zip） | **未実装** |
 | 特許引用文献情報 | `cite_doc_info/{出願番号}` | 実装済み：`apis/cite_doc_info.py`（`get_cite_doc_info`） |

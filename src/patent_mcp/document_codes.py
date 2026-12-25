@@ -1,6 +1,6 @@
 """documentCode（中間書類コード）マスタの参照（SPEC.md 3.5、docs/DECISIONS.md参照）。
 
-出願番号等のコード表（`codes.py`）とは異なり、documentCodeは約1,357件と件数が
+出願番号等のコード表（`codes.py`）とは異なり、documentCodeは約1,455件と件数が
 多いため、Pythonの辞書リテラルではなく読み取り専用のSQLite
 （`data/document_codes.sqlite`、`scripts/build_document_codes_db.py`で
 `data/document_codes.csv`から生成）で保持する。

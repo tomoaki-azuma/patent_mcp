@@ -129,7 +129,7 @@ def add_code_name(d: dict, field: str, table: dict[str, str]) -> None:
 
 
 def add_document_code_name(d: dict, field: str) -> None:
-    """documentCode（中間書類コード）に`*_name`を併記する。件数が多い（約1,357件）
+    """documentCode（中間書類コード）に`*_name`を併記する。件数が多い（約1,455件）
     ため`document_codes`モジュール（SQLite参照）を使う（docs/DECISIONS.md参照）。"""
     value = d.get(field)
     if isinstance(value, str):

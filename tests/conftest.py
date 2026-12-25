@@ -22,6 +22,7 @@ def settings(tmp_path) -> Settings:
         jpo_username="test-user",
         jpo_password="test-pass",
         quota_db_path=str(tmp_path / "quota.db"),
+        files_dir=str(tmp_path / "files"),
         cache_ttl_hours=24,
         quota_warn_ratio=0.1,
         _env_file=None,
