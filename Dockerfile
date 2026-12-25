@@ -19,6 +19,8 @@ ENV UV_COMPILE_BYTECODE=1 \
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-install-project --no-dev
 
+# LICENSE は pyproject.toml の license-files が参照するため、ビルドに必要
+COPY LICENSE ./
 COPY src ./src
 RUN uv sync --locked --no-dev && chown -R app:app /app
 
